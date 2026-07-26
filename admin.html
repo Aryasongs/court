@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Virtual Hearing — Admin: Pass Judgment</title>
+<title>Virtual Hearing — Admin: Live Inbox</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -15,45 +15,62 @@
   --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box;}
-html,body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;min-height:100%;}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;min-height:100%;height:100%;}
 h1,h2,.serif{font-family:'Source Serif 4',Georgia,serif;}
 button{font-family:inherit;border:none;background:none;cursor:pointer;}
-input,textarea{font-family:inherit;}
+input,select{font-family:inherit;}
 .wrap{max-width:640px;margin:0 auto;padding:calc(28px + var(--safe-top)) 20px calc(60px + var(--safe-bottom));}
 .eyebrow{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);font-weight:600;}
-h1{font-size:24px;margin:6px 0 26px;}
-.card{background:var(--paper-raised);border:1px solid var(--paper-line);border-radius:var(--radius);padding:24px;margin-bottom:18px;box-shadow:0 14px 32px -20px rgba(21,27,44,.2);}
-.card h2{font-size:15px;margin:0 0 16px;color:var(--ink);}
-.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
-.card-header h2{margin:0;}
-.badge{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:99px;}
-.badge.saved{background:var(--ok-soft);color:var(--ok);}
-.badge.unsaved{background:#EEE9D9;color:var(--ink-soft);}
-.field{margin-bottom:14px;}
-.field label{display:block;font-size:12px;font-weight:600;color:var(--ink-soft);margin-bottom:6px;}
-.field input,.field textarea{width:100%;padding:11px 13px;border-radius:9px;border:1.5px solid var(--paper-line);background:#FCFAF4;font-size:14.5px;color:var(--ink);}
-.field input:focus,.field textarea:focus{outline:none;border-color:var(--brass);background:#fff;}
-.field textarea{min-height:150px;resize:vertical;line-height:1.55;}
-.row{display:flex;gap:12px;}
-.row .field{flex:1;}
-.btn{padding:12px 22px;border-radius:9px;font-weight:600;font-size:14px;}
-.btn-primary{background:var(--ink);color:#F6F3EA;width:100%;}
-.btn-primary:disabled{opacity:.55;}
+h1{font-size:24px;margin:6px 0 22px;}
+.card{background:var(--paper-raised);border:1px solid var(--paper-line);border-radius:var(--radius);padding:20px;margin-bottom:16px;box-shadow:0 14px 32px -20px rgba(21,27,44,.2);}
+.card h2{font-size:15px;margin:0 0 14px;color:var(--ink);}
+.hearing-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 4px;border-bottom:1px solid var(--paper-line);}
+.hearing-row:last-child{border-bottom:none;}
+.hearing-info b{display:block;font-size:14.5px;}
+.hearing-info span{font-size:12px;color:var(--ink-soft);}
+.live-pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--live);}
+.live-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--live);animation:pulse 1.6s infinite;}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(162,59,59,.5);}70%{box-shadow:0 0 0 7px rgba(162,59,59,0);}100%{box-shadow:0 0 0 0 rgba(162,59,59,0);}}
+.btn{padding:10px 18px;border-radius:9px;font-weight:600;font-size:13.5px;}
+.btn-primary{background:var(--ink);color:#F6F3EA;}
 .btn-secondary{background:#EEE9D9;color:var(--ink);}
-.btn-secondary:disabled{opacity:.55;}
-.card.locked{opacity:.5;pointer-events:none;}
-.status{margin-top:14px;padding:11px 13px;border-radius:9px;font-size:13px;line-height:1.55;display:none;}
+.empty-note{font-size:13px;color:var(--ink-soft);padding:8px 4px;}
+.manual-open{display:flex;gap:10px;margin-top:6px;}
+.manual-open input{flex:1;padding:10px 12px;border-radius:9px;border:1.5px solid var(--paper-line);background:#FCFAF4;font-size:14px;}
+.status{margin-top:12px;padding:10px 12px;border-radius:9px;font-size:13px;display:none;}
 .status.show{display:block;}
 .status.error{background:var(--live-soft);color:var(--live);}
 .status.ok{background:var(--ok-soft);color:var(--ok);}
-.status a{color:var(--ok);font-weight:600;}
 .pw-screen{position:fixed;inset:0;background:var(--paper);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20;}
 .pw-card{background:var(--paper-raised);border:1px solid var(--paper-line);border-radius:var(--radius);padding:28px;width:100%;max-width:340px;text-align:center;}
 .pw-card p{font-size:13px;color:var(--ink-soft);margin:0 0 18px;}
-.hint{font-size:11.5px;color:var(--ink-soft);margin-top:4px;line-height:1.5;}
-.progress-track{margin-top:12px;height:6px;border-radius:99px;background:#EEE9D9;overflow:hidden;display:none;}
-.progress-track.show{display:block;}
-.progress-fill{height:100%;width:0%;background:var(--brass-bright);transition:width .2s;}
+
+/* ---------- CALL SCREEN ---------- */
+#call-screen{position:fixed;inset:0;display:none;flex-direction:column;background:#0D1119;z-index:10;}
+#call-screen.active{display:flex;}
+.call-topbar{padding:calc(14px + var(--safe-top)) 16px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent);position:absolute;top:0;left:0;right:0;z-index:5;}
+.case-chip-text{color:#F1EEE4;font-size:13px;}
+.case-chip-text b{font-weight:600;}
+.case-chip-text span{color:#9AA0AE;font-size:11.5px;display:block;margin-top:1px;}
+.leave-btn{background:rgba(162,59,59,.18);color:#F4B9B0;border:1px solid rgba(162,59,59,.4);padding:8px 16px;border-radius:99px;font-size:12.5px;font-weight:600;}
+.video-stage{position:relative;flex:1;overflow:hidden;background:#0D1119;}
+#remote-video{width:100%;height:100%;object-fit:cover;background:#0D1119;}
+#local-video{position:absolute;width:100px;height:140px;right:14px;bottom:calc(240px + var(--safe-bottom));border-radius:10px;object-fit:cover;transform:scaleX(-1);border:1.5px solid rgba(255,255,255,.25);z-index:4;background:#1A2030;}
+.video-status{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;color:#C9CEDA;z-index:2;}
+.video-status .spinner{width:28px;height:28px;border-radius:50%;border:2.5px solid rgba(255,255,255,.18);border-top-color:var(--brass-bright);margin:0 auto 12px;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.video-status p{font-size:13.5px;margin:0;}
+.msg-panel{position:absolute;left:0;right:0;bottom:112px;z-index:4;padding:10px 14px;display:flex;flex-direction:column;gap:8px;max-height:32%;overflow-y:auto;background:linear-gradient(0deg,rgba(0,0,0,.6) 30%,transparent);}
+.msg-bubble{max-width:78%;background:rgba(255,255,255,.1);border-radius:10px;padding:8px 11px;color:#F1EEE4;font-size:13px;}
+.msg-bubble.mine{align-self:flex-end;background:rgba(140,106,47,.4);}
+.msg-from{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#EADFC2;margin-bottom:2px;}
+.chat-bar{position:absolute;left:0;right:0;bottom:calc(0px + var(--safe-bottom));padding:10px 14px calc(14px + var(--safe-bottom));background:#0D1119;display:flex;gap:8px;z-index:5;border-top:1px solid rgba(255,255,255,.08);}
+.chat-bar select{background:#161C2B;color:#F1EEE4;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:0 8px;font-size:12.5px;}
+.chat-bar input{flex:1;background:#161C2B;color:#F1EEE4;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:0 12px;font-size:14px;}
+.chat-bar input,.chat-bar select{height:42px;}
+.chat-bar button{background:var(--brass-bright);color:#1A1200;border-radius:8px;padding:0 16px;font-weight:700;font-size:13px;height:42px;}
+.mic-toggle{position:absolute;left:14px;bottom:calc(240px + var(--safe-bottom));background:rgba(0,0,0,.5);color:#F1EEE4;border:1px solid rgba(255,255,255,.2);border-radius:99px;padding:9px 14px;font-size:12.5px;z-index:4;}
+.mic-toggle.off{background:rgba(162,59,59,.5);}
 </style>
 </head>
 <body>
@@ -63,87 +80,77 @@ h1{font-size:24px;margin:6px 0 26px;}
     <h2 class="serif">Admin Access</h2>
     <p>Enter the admin password to continue.</p>
     <input type="password" id="pw-input" placeholder="Password" style="width:100%;padding:11px 13px;border-radius:9px;border:1.5px solid var(--paper-line);font-size:14.5px;margin-bottom:12px;">
-    <button class="btn btn-primary" onclick="checkPassword()">Enter</button>
+    <button class="btn btn-primary" style="width:100%;" onclick="checkPassword()">Enter</button>
     <div class="status error" id="pw-error" style="margin-top:12px;">Incorrect password.</div>
   </div>
 </div>
 
 <div class="wrap" id="main-wrap" style="display:none;">
   <div class="eyebrow">Virtual Hearing — Admin</div>
-  <h1>Pass Judgment</h1>
+  <h1>Live Inbox</h1>
 
   <div class="card">
-    <h2>1. Case</h2>
-    <div class="field">
-      <label for="a-case">Case ID</label>
-      <input id="a-case" type="text" placeholder="e.g. CASE-2026-0417" autocapitalize="characters">
-    </div>
-    <button class="btn btn-secondary" onclick="loadCase()">Load case</button>
-    <div class="status" id="load-status"></div>
+    <h2>Live hearings</h2>
+    <div id="hearing-list"><div class="empty-note">Watching for petitioners joining a hearing…</div></div>
   </div>
 
-  <div class="card" id="details-card">
-    <div class="card-header">
-      <h2>2. Case details</h2>
-      <span class="badge unsaved" id="details-badge">Not saved</span>
+  <div class="card">
+    <h2>Open a specific case</h2>
+    <div class="manual-open">
+      <input id="manual-case" type="text" placeholder="Case ID e.g. CASE-2026-0417" autocapitalize="characters">
+      <button class="btn btn-secondary" onclick="openByCaseId()">Open</button>
     </div>
-    <div class="field"><label for="a-title">Case title</label><input id="a-title" type="text" placeholder="e.g. State vs. Ramesh Kumar"></div>
-    <div class="row">
-      <div class="field"><label for="a-judge">Judge name</label><input id="a-judge" type="text" placeholder="e.g. Justice A. Verma"></div>
-      <div class="field"><label for="a-lawyer">Lawyer name</label><input id="a-lawyer" type="text" placeholder="e.g. Adv. S. Rao"></div>
-    </div>
-    <div class="row">
-      <div class="field"><label for="a-uname">Petitioner name</label><input id="a-uname" type="text"></div>
-      <div class="field"><label for="a-uage">Age</label><input id="a-uage" type="text"></div>
-    </div>
-    <div class="field"><label for="a-ucity">City</label><input id="a-ucity" type="text"></div>
-    <button class="btn btn-secondary" id="save-case-btn" onclick="saveCaseDetails()">Save case details</button>
-    <div class="status" id="save-status"></div>
-    <div class="hint">Save this first and review it. Judgment can only be passed on a case that's already been saved — this keeps "create/edit the case" and "pass judgment" as two separate, deliberate steps.</div>
+    <div class="status" id="open-status"></div>
   </div>
+</div>
 
-  <div class="card locked" id="judgment-card">
-    <h2>3. Judgment</h2>
-    <div class="field">
-      <label for="a-judgment">Judgment text</label>
-      <textarea id="a-judgment" placeholder="Enter the full judgment text as it should appear on the record…"></textarea>
+<div id="call-screen">
+  <div class="call-topbar">
+    <div class="case-chip-text">
+      <b id="chip-case">—</b>
+      <span id="chip-status">Connecting…</span>
     </div>
-    <button class="btn btn-primary" id="pass-btn" onclick="passJudgment()" disabled>Save case details first</button>
-    <div class="progress-track" id="upload-progress"><div class="progress-fill" id="upload-progress-fill"></div></div>
-    <div class="status" id="pass-status"></div>
-    <div class="hint">This creates a formatted PDF, stores it against the case, and marks the case as judgment-passed. The petitioner can then retrieve it from "Check Judgment" on the hearing site — there's no email/SMS delivery wired up here yet, this is pull-based.</div>
+    <button class="leave-btn" onclick="leaveCall()">Leave</button>
+  </div>
+  <div class="video-stage">
+    <video id="remote-video" autoplay playsinline></video>
+    <video id="local-video" autoplay muted playsinline></video>
+    <button class="mic-toggle" id="mic-btn" onclick="toggleMic()">Mute</button>
+    <div class="video-status" id="video-status">
+      <div class="spinner"></div>
+      <p id="video-status-text">Connecting to petitioner…</p>
+    </div>
+    <div class="msg-panel" id="msg-panel"></div>
+  </div>
+  <div class="chat-bar">
+    <select id="chat-from">
+      <option value="judge">Judge</option>
+      <option value="lawyer">Lawyer</option>
+    </select>
+    <input id="chat-input" type="text" placeholder="Type a reply…" onkeydown="if(event.key==='Enter') sendChat();">
+    <button onclick="sendChat()">Send</button>
   </div>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* ============================================================
-   ADMIN — PASS JUDGMENT (first slice of the Admin Portal)
-   Fixed-password gate per the earlier decision. This intentionally
-   only covers case details + judgment, not the full case list / live
-   inbox — that's the next Admin Portal phase. Writes to the same
-   cases/{caseId} node the User Portal already reads from, so nothing
-   else needs to change when the full Admin Portal is built later.
+   ADMIN — LIVE INBOX
+   Mirror image of the User Portal's WebRTC side, per the schema
+   documented in virtual-hearing-user.html:
 
-   CHANGE LOG (this pass):
-   - Split "save case" from "pass judgment" into two explicit steps.
-     Previously one button did both at once (created/updated the case
-     AND passed judgment in the same write) — now judgment can only be
-     passed against a case that has already been saved and reviewed.
-   - Added anonymous Firebase Auth sign-in. Firebase Storage's default
-     rules require request.auth != null; without signing in, the PDF
-     upload was hanging/failing silently at "Uploading…" because the
-     write was being rejected (or stalling on retry) with no auth.
-   - Upload now uses the resumable uploadTask + state_changed listener
-     (with a progress bar) instead of a bare put()-then-await, so a
-     stuck upload is visible and surfaces a real error instead of
-     hanging indefinitely.
+     hearings/{caseId}/session                 -> read (list live sessions)
+     hearings/{caseId}/signal/offer             -> read  (petitioner's offer)
+     hearings/{caseId}/signal/answer            -> write (our answer)
+     hearings/{caseId}/signal/candidates/user   -> read  (petitioner's ICE)
+     hearings/{caseId}/signal/candidates/admin  -> write (our ICE)
+     hearings/{caseId}/messages/{pushId}        -> write { from:'judge'|'lawyer', text, ts }
+
+   Same fixed admin password as admin-judgment.html — change both
+   together if it's ever rotated.
 ============================================================ */
-const ADMIN_PASSWORD = "hearing-admin-2026"; // change this before going live
+const ADMIN_PASSWORD = "hearing-admin-2026";
 const firebaseConfig = {
   apiKey:"AIzaSyC30TcmMVhP_8HdFYS1WufRiZwSDYNMTF0",
   authDomain:"pulse2-92372.firebaseapp.com",
@@ -155,38 +162,23 @@ const firebaseConfig = {
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
-const storage = firebase.storage();
-const auth = firebase.auth();
 
-let authReady = null;
-function ensureAuth(){
-  if(!authReady){
-    authReady = new Promise((resolve, reject)=>{
-      const unsub = auth.onAuthStateChanged(user=>{
-        if(user){ unsub(); resolve(user); }
-      }, reject);
-      auth.signInAnonymously().catch(e=>{
-        console.error('[admin-judgment] anonymous sign-in failed:', e);
-        reject(e);
-      });
-    });
-  }
-  return authReady;
-}
-// Kick this off as soon as the script loads, not just when passing judgment,
-// so by the time the admin clicks "Pass Judgment" the auth round-trip is
-// already done and doesn't add to the perceived upload time.
-ensureAuth().catch(()=>{ /* surfaced again inside passJudgment if it fails */ });
+const ICE_SERVERS = {
+  iceServers: [
+    { urls:'stun:stun.l.google.com:19302' },
+    { urls:'stun:stun1.l.google.com:19302' }
+  ]
+};
 
 function checkPassword(){
   const val=document.getElementById('pw-input').value;
-  const errEl=document.getElementById('pw-error');
   if(val===ADMIN_PASSWORD){
     sessionStorage.setItem('hearingAdminOk','1');
     document.getElementById('pw-screen').style.display='none';
     document.getElementById('main-wrap').style.display='block';
+    watchLiveHearings();
   } else {
-    errEl.classList.add('show');
+    document.getElementById('pw-error').classList.add('show');
   }
 }
 if(sessionStorage.getItem('hearingAdminOk')==='1'){
@@ -194,267 +186,199 @@ if(sessionStorage.getItem('hearingAdminOk')==='1'){
   document.getElementById('main-wrap').style.display='block';
 }
 
-let currentCaseId=null;
-let caseIsSaved=false; // true once the currently-loaded case has details saved in the DB
+/* ---------- LIVE HEARINGS LIST ---------- */
+function watchLiveHearings(){
+  db.ref('hearings').on('value', snap=>{
+    const all=snap.val()||{};
+    const listEl=document.getElementById('hearing-list');
+    const entries=Object.entries(all).filter(([caseId, h])=>h.session && h.session.active);
 
-function showStatus(id, msg, type){
+    const waiting=entries.filter(([caseId,h])=>!h.session.approved);
+    const admitted=entries.filter(([caseId,h])=>h.session.approved);
+
+    const waitingRows=waiting.map(([caseId,h])=>{
+      const s=h.session;
+      return `<div class="hearing-row">
+        <div class="hearing-info">
+          <b>${escapeHtml(caseId)}</b>
+          <span>${escapeHtml(s.userName||'Unknown')} · waiting since ${s.joinedAt ? new Date(s.joinedAt).toLocaleTimeString() : '—'}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="live-pill" style="color:var(--brass);"><span class="dot" style="background:var(--brass);"></span>Waiting</span>
+          <button class="btn btn-secondary" onclick="admitCase('${caseId.replace(/'/g,"\\'")}')">Admit</button>
+        </div>
+      </div>`;
+    });
+    const admittedRows=admitted.map(([caseId,h])=>{
+      const s=h.session;
+      return `<div class="hearing-row">
+        <div class="hearing-info">
+          <b>${escapeHtml(caseId)}</b>
+          <span>${escapeHtml(s.userName||'Unknown')} · admitted, ready for video</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="live-pill"><span class="dot"></span>Live</span>
+          <button class="btn btn-primary" onclick="openCase('${caseId.replace(/'/g,"\\'")}')">Join</button>
+        </div>
+      </div>`;
+    });
+
+    const rows=[...waitingRows, ...admittedRows];
+    listEl.innerHTML = rows.length ? rows.join('') : '<div class="empty-note">No one is currently waiting. This updates live as petitioners join.</div>';
+  }, err=>{
+    console.error('[admin-inbox] watching hearings failed:', err);
+    document.getElementById('hearing-list').innerHTML='<div class="empty-note">Could not load live hearings — check your connection.</div>';
+  });
+}
+
+// Admits a petitioner out of the waiting room. This just flips the flag —
+// the petitioner's own tab is listening for it and moves itself into the
+// call screen; the admin still has to click "Join" afterwards to actually
+// open the video call.
+function admitCase(caseId){
+  db.ref('hearings/'+caseId+'/session/approved').set(true)
+    .catch(e=>console.error('[admin-inbox] admit failed:', e));
+}
+
+function openByCaseId(){
+  const caseId=document.getElementById('manual-case').value.trim();
+  if(!caseId){ showStatus('open-status','Enter a case ID first.','error'); return; }
+  openCase(caseId);
+}
+function showStatus(id,msg,type){
   const el=document.getElementById(id);
-  el.innerHTML=msg; el.className='status show '+(type||'');
+  el.textContent=msg; el.className='status show '+(type||'');
 }
+function escapeHtml(s){ return String(s).replace(/[&<>'"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
 
-function setJudgmentLock(unlocked){
-  const card=document.getElementById('judgment-card');
-  const btn=document.getElementById('pass-btn');
-  if(unlocked){
-    card.classList.remove('locked');
-    btn.disabled=false;
-    btn.textContent='Generate PDF & Pass Judgment';
-  } else {
-    card.classList.add('locked');
-    btn.disabled=true;
-    btn.textContent='Save case details first';
-  }
-}
+/* ---------- CALL HANDLING (answer side) ---------- */
+let currentCaseId=null, localStream=null, pc=null, micOn=true;
+let offerRef=null, answerRef=null, candUserRef=null, candAdminRef=null, messagesRef=null, sessionRef=null;
 
-function setDetailsBadge(saved){
-  const badge=document.getElementById('details-badge');
-  badge.textContent = saved ? 'Saved' : 'Not saved';
-  badge.className = 'badge ' + (saved ? 'saved' : 'unsaved');
-}
-
-async function loadCase(){
-  const caseId=document.getElementById('a-case').value.trim();
-  if(!caseId){ showStatus('load-status','Enter a case ID first.','error'); return; }
+async function openCase(caseId){
   currentCaseId=caseId;
-  caseIsSaved=false;
-  setDetailsBadge(false);
-  setJudgmentLock(false);
+  document.getElementById('chip-case').textContent=caseId;
+  document.getElementById('chip-status').textContent='Connecting…';
+  document.getElementById('call-screen').classList.add('active');
+  document.getElementById('video-status').style.display='flex';
+  document.getElementById('video-status-text').textContent='Requesting camera & microphone…';
+  document.getElementById('msg-panel').innerHTML='';
+
   try{
-    const snap=await db.ref('cases/'+caseId).once('value');
-    const data=snap.val();
-    if(data){
-      document.getElementById('a-title').value=data.title||'';
-      document.getElementById('a-judge').value=data.judgeName||'';
-      document.getElementById('a-lawyer').value=data.lawyerName||'';
-      caseIsSaved=true;
-      setDetailsBadge(true);
-      setJudgmentLock(true);
-      showStatus('load-status', data.judgment ? 'Existing case loaded — judgment was already passed on '+new Date(data.judgment.passedAt).toLocaleString()+'. Saving judgment again will replace it.' : 'Existing case loaded and already saved — review the details, then pass judgment below.', 'ok');
-    } else {
-      showStatus('load-status','No case with this ID yet — fill in the details below and click "Save case details" to create it.','ok');
-    }
-    // Pull petitioner details from their hearing session, if they've joined one.
-    const sessSnap=await db.ref('hearings/'+caseId+'/session').once('value');
-    const sess=sessSnap.val();
-    if(sess){
-      document.getElementById('a-uname').value=sess.userName||'';
-      document.getElementById('a-uage').value=sess.userAge||'';
-      document.getElementById('a-ucity').value=sess.userCity||'';
-    }
+    localStream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user' }, audio:true });
+    document.getElementById('local-video').srcObject = localStream;
   }catch(e){
-    console.error('[admin-judgment] load failed:', e);
-    showStatus('load-status','Could not load this case. Check your connection.','error');
-  }
-}
-
-async function saveCaseDetails(){
-  const caseId=document.getElementById('a-case').value.trim();
-  const title=document.getElementById('a-title').value.trim();
-  const judgeName=document.getElementById('a-judge').value.trim();
-  const lawyerName=document.getElementById('a-lawyer').value.trim();
-  const userName=document.getElementById('a-uname').value.trim();
-  const userAge=document.getElementById('a-uage').value.trim();
-  const userCity=document.getElementById('a-ucity').value.trim();
-
-  if(!caseId || !title || !judgeName){
-    showStatus('save-status','Case ID, case title and judge name are required to save.','error');
+    console.error('[admin-inbox] getUserMedia failed:', e);
+    document.getElementById('video-status-text').textContent='Could not access camera/mic — check browser permissions.';
     return;
   }
-  const btn=document.getElementById('save-case-btn');
-  btn.disabled=true; btn.textContent='Saving…';
-  try{
-    currentCaseId=caseId;
-    await db.ref('cases/'+caseId).update({
-      title, judgeName, lawyerName,
-      petitioner:{ name:userName, age:userAge, city:userCity },
-      status:'saved',
-      createdAt: firebase.database.ServerValue.TIMESTAMP
-    });
-    caseIsSaved=true;
-    setDetailsBadge(true);
-    setJudgmentLock(true);
-    showStatus('save-status','Case details saved. Review them, then pass judgment below when ready.','ok');
-  }catch(e){
-    console.error('[admin-judgment] save case failed:', e);
-    showStatus('save-status','Could not save the case: '+(e.message||e)+'.','error');
-  }finally{
-    btn.disabled=false; btn.textContent='Save case details';
-  }
-}
 
-function buildJudgmentPdf(fields){
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit:'mm', format:'a4' });
-  const pageW=210, marginX=22; let y=26;
+  sessionRef   = db.ref('hearings/'+caseId+'/session');
+  offerRef     = db.ref('hearings/'+caseId+'/signal/offer');
+  answerRef    = db.ref('hearings/'+caseId+'/signal/answer');
+  candUserRef  = db.ref('hearings/'+caseId+'/signal/candidates/user');
+  candAdminRef = db.ref('hearings/'+caseId+'/signal/candidates/admin');
+  messagesRef  = db.ref('hearings/'+caseId+'/messages');
 
-  // -- seal + header --
-  doc.setDrawColor(140,106,47); doc.setLineWidth(0.6);
-  doc.circle(pageW/2, 18, 8, 'S');
-  doc.setFont('times','bold'); doc.setFontSize(9); doc.setTextColor(140,106,47);
-  doc.text('IN', pageW/2, 20, { align:'center' });
-  y=34;
-  doc.setFont('times','bold'); doc.setFontSize(15); doc.setTextColor(21,27,44);
-  doc.text('RECORD OF VIRTUAL HEARING & JUDGMENT', pageW/2, y, { align:'center' });
-  y+=6;
-  doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(75,81,101);
-  doc.text('System-generated record — Case ID '+fields.caseId, pageW/2, y, { align:'center' });
-  y+=10;
-  doc.setDrawColor(222,214,190); doc.setLineWidth(0.3);
-  doc.line(marginX, y, pageW-marginX, y);
-  y+=10;
-
-  function sectionHeading(t){
-    doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(140,106,47);
-    doc.text(t.toUpperCase(), marginX, y); y+=6.5;
-  }
-  function kv(label,val){
-    doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(75,81,101);
-    doc.text(label+':', marginX, y);
-    doc.setFont('helvetica','normal'); doc.setTextColor(21,27,44);
-    doc.text(String(val||'—'), marginX+38, y);
-    y+=6.5;
+  // Opening directly by ID (rather than clicking "Admit" in the list)
+  // still needs to flip the waiting-room flag so the petitioner's side
+  // actually proceeds to their call screen.
+  const sessSnap = await sessionRef.once('value');
+  const sessVal = sessSnap.val();
+  if(sessVal && !sessVal.approved){
+    await sessionRef.child('approved').set(true);
   }
 
-  sectionHeading('Case information');
-  kv('Case title', fields.title);
-  kv('Case ID', fields.caseId);
-  kv('Judgment date', new Date(fields.passedAt).toLocaleString());
-  y+=4;
+  // If we just auto-admitted them above, the petitioner's tab needs a
+  // moment to request camera/mic and create its offer — poll briefly
+  // instead of failing immediately.
+  let offer=null;
+  for(let attempt=0; attempt<8 && !offer; attempt++){
+    const offerSnap = await offerRef.once('value');
+    const val = offerSnap.val();
+    if(val && val.sdp){ offer=val; break; }
+    document.getElementById('video-status-text').textContent='Waiting for the petitioner to connect their camera…';
+    await new Promise(r=>setTimeout(r, 1500));
+  }
+  if(!offer){
+    document.getElementById('video-status-text').textContent='No offer found yet — the petitioner may not have joined, or denied camera access. Try again in a moment.';
+    return;
+  }
 
-  sectionHeading('Parties');
-  kv('Petitioner', fields.userName);
-  kv('Age', fields.userAge);
-  kv('City', fields.userCity);
-  y+=4;
+  pc = new RTCPeerConnection(ICE_SERVERS);
+  localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
-  sectionHeading('Presiding');
-  kv('Judge', fields.judgeName);
-  kv('Counsel', fields.lawyerName);
-  y+=6;
+  pc.ontrack = e=>{
+    document.getElementById('remote-video').srcObject = e.streams[0];
+  };
+  pc.onicecandidate = e=>{
+    if(e.candidate) candAdminRef.push(e.candidate.toJSON());
+  };
+  pc.onconnectionstatechange = ()=>{
+    console.log('[admin-inbox] connection state:', pc.connectionState);
+    if(pc.connectionState==='connected'){
+      document.getElementById('video-status').style.display='none';
+      document.getElementById('chip-status').textContent='Live — connected to petitioner';
+    } else if(pc.connectionState==='disconnected' || pc.connectionState==='failed'){
+      document.getElementById('chip-status').textContent='Reconnecting…';
+    }
+  };
 
-  sectionHeading('Judgment');
-  doc.setFont('times','normal'); doc.setFontSize(11); doc.setTextColor(21,27,44);
-  const lines=doc.splitTextToSize(fields.judgmentText||'', pageW-marginX*2);
-  lines.forEach(line=>{
-    if(y>270){ doc.addPage(); y=26; }
-    doc.text(line, marginX, y);
-    y+=6.2;
+  await pc.setRemoteDescription(new RTCSessionDescription(offer));
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  await answerRef.set({ type:answer.type, sdp:answer.sdp, ts:firebase.database.ServerValue.TIMESTAMP });
+
+  candUserRef.on('child_added', snap=>{
+    const cand=snap.val();
+    if(cand && pc) pc.addIceCandidate(new RTCIceCandidate(cand)).catch(e=>console.error('[admin-inbox] addIceCandidate failed:', e));
   });
 
-  // -- footer on every page --
-  const pageCount=doc.internal.getNumberOfPages();
-  for(let i=1;i<=pageCount;i++){
-    doc.setPage(i);
-    doc.setDrawColor(222,214,190); doc.setLineWidth(0.3);
-    doc.line(marginX, 283, pageW-marginX, 283);
-    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(120,126,140);
-    doc.text('This is a system-generated record issued via Virtual Hearing. Generated '+new Date(fields.passedAt).toLocaleString()+'.', marginX, 288);
-    doc.text('Page '+i+' of '+pageCount, pageW-marginX, 288, { align:'right' });
-  }
-  return doc;
+  listenForMessages();
 }
 
-function uploadPdfWithProgress(storageRef, blob){
-  return new Promise((resolve, reject)=>{
-    const track=document.getElementById('upload-progress');
-    const fill=document.getElementById('upload-progress-fill');
-    track.classList.add('show'); fill.style.width='0%';
-
-    const task=storageRef.put(blob, { contentType:'application/pdf' });
-
-    // If the upload makes no progress at all for 20s (typically a CORS
-    // rule or storage security-rule rejection that hangs instead of
-    // erroring cleanly), fail loudly instead of spinning forever.
-    let lastBytes=0;
-    const stallTimer=setTimeout(()=>{
-      reject(new Error('Upload stalled — this is usually a Firebase Storage rules or CORS problem on the bucket "'+storageRef.bucket+'". Check that Storage rules allow authenticated writes and that the bucket allows requests from this origin.'));
-      task.cancel();
-    }, 20000);
-
-    task.on('state_changed',
-      snap=>{
-        lastBytes=snap.bytesTransferred;
-        const pct = snap.totalBytes ? Math.round((snap.bytesTransferred/snap.totalBytes)*100) : 0;
-        fill.style.width=pct+'%';
-        clearTimeout(stallTimer);
-      },
-      err=>{
-        clearTimeout(stallTimer);
-        track.classList.remove('show');
-        reject(err);
-      },
-      async ()=>{
-        clearTimeout(stallTimer);
-        track.classList.remove('show');
-        try{
-          const url=await task.snapshot.ref.getDownloadURL();
-          resolve(url);
-        }catch(e){ reject(e); }
-      }
-    );
+function listenForMessages(){
+  const panel=document.getElementById('msg-panel');
+  messagesRef.orderByChild('ts').on('child_added', snap=>{
+    const m=snap.val(); if(!m) return;
+    const bubble=document.createElement('div');
+    // Messages this admin console sends come from us ('judge'/'lawyer');
+    // anything else (e.g. future petitioner text chat) would render on the left.
+    bubble.className='msg-bubble mine';
+    bubble.innerHTML = `<div class="msg-from">${m.from==='lawyer'?'Lawyer':'Judge'}</div><div></div>`;
+    bubble.querySelector('div:last-child').textContent = m.text||'';
+    panel.appendChild(bubble);
+    panel.scrollTop = panel.scrollHeight;
   });
 }
 
-async function passJudgment(){
-  if(!caseIsSaved){
-    showStatus('pass-status','Save the case details first — judgment can only be passed on a saved case.','error');
-    return;
-  }
-  const caseId=document.getElementById('a-case').value.trim();
-  const title=document.getElementById('a-title').value.trim();
-  const judgeName=document.getElementById('a-judge').value.trim();
-  const lawyerName=document.getElementById('a-lawyer').value.trim();
-  const userName=document.getElementById('a-uname').value.trim();
-  const userAge=document.getElementById('a-uage').value.trim();
-  const userCity=document.getElementById('a-ucity').value.trim();
-  const judgmentText=document.getElementById('a-judgment').value.trim();
-
-  if(!caseId || !title || !judgeName || !judgmentText){
-    showStatus('pass-status','Case ID, case title, judge name and judgment text are all required.','error');
-    return;
-  }
-  const btn=document.getElementById('pass-btn');
-  btn.disabled=true; btn.textContent='Signing in…';
-
-  try{
-    // Make sure we're authenticated before touching Storage — this is what
-    // was previously missing and caused uploads to hang at "Uploading…".
-    await ensureAuth();
-
-    btn.textContent='Generating PDF…';
-    const passedAt=Date.now();
-    const fields={ caseId, title, judgeName, lawyerName, userName, userAge, userCity, judgmentText, passedAt };
-    const doc=buildJudgmentPdf(fields);
-    const pdfBlob=doc.output('blob');
-
-    btn.textContent='Uploading…';
-    const storageRef=storage.ref('judgments/'+caseId+'/judgment-'+passedAt+'.pdf');
-    const pdfUrl=await uploadPdfWithProgress(storageRef, pdfBlob);
-
-    btn.textContent='Saving case record…';
-    await db.ref('cases/'+caseId).update({
-      status:'judgment_passed',
-      judgment: { text:judgmentText, passedAt, judgeName, lawyerName, pdfUrl }
-    });
-
-    showStatus('pass-status', 'Judgment passed and PDF generated. <a href="'+pdfUrl+'" target="_blank" rel="noopener">Open the PDF</a> — the petitioner can now retrieve it from "Check Judgment" using Case ID <b>'+caseId+'</b>.', 'ok');
-  }catch(e){
-    console.error('[admin-judgment] pass judgment failed:', e);
-    showStatus('pass-status','Something went wrong generating or saving the judgment: '+(e.message||e)+'. Nothing was published — please try again.','error');
-  }finally{
-    btn.disabled=false; btn.textContent='Generate PDF & Pass Judgment';
-  }
+function sendChat(){
+  const input=document.getElementById('chat-input');
+  const text=input.value.trim();
+  if(!text || !messagesRef) return;
+  const from=document.getElementById('chat-from').value;
+  messagesRef.push({ from, text, ts: firebase.database.ServerValue.TIMESTAMP });
+  input.value='';
 }
+
+function toggleMic(){
+  if(!localStream) return;
+  micOn=!micOn;
+  localStream.getAudioTracks().forEach(t=>t.enabled=micOn);
+  document.getElementById('mic-btn').classList.toggle('off', !micOn);
+  document.getElementById('mic-btn').textContent = micOn ? 'Mute' : 'Unmute';
+}
+
+function leaveCall(){
+  if(pc){ try{ pc.close(); }catch(e){} pc=null; }
+  if(localStream){ localStream.getTracks().forEach(t=>t.stop()); localStream=null; }
+  if(candUserRef) candUserRef.off();
+  if(messagesRef) messagesRef.off();
+  document.getElementById('call-screen').classList.remove('active');
+  currentCaseId=null;
+}
+
+window.addEventListener('beforeunload', ()=>{ if(pc) pc.close(); if(localStream) localStream.getTracks().forEach(t=>t.stop()); });
 </script>
 </body>
 </html>

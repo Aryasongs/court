@@ -176,16 +176,32 @@ input{font-family:inherit;}
   border:1px solid rgba(185,139,46,.35);border-radius:12px 12px 12px 3px;
   padding:9px 13px;pointer-events:auto;
 }
+.msg-bubble.mine{
+  align-self:flex-end;background:rgba(140,106,47,.45);border-radius:12px 12px 3px 12px;
+}
 .msg-from{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brass-bright);margin-bottom:3px;}
 .msg-text{font-size:14px;color:#F3F0E6;line-height:1.45;}
 .msg-empty{font-size:12px;color:#8A90A0;padding:6px 2px;pointer-events:none;}
 
 .call-controls{
   position:absolute;left:0;right:0;bottom:0;z-index:5;
-  padding:16px calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(20px + var(--safe-left));
-  display:flex;align-items:center;justify-content:center;gap:22px;
+  padding:14px calc(20px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(20px + var(--safe-left));
+  display:flex;flex-direction:column;gap:12px;
   background:linear-gradient(0deg,rgba(0,0,0,.6),transparent);
 }
+.chat-bar{display:flex;gap:8px;}
+.chat-bar input{
+  flex:1;background:rgba(255,255,255,.1);color:#F1EEE4;border:1px solid rgba(255,255,255,.18);
+  border-radius:99px;padding:0 16px;font-size:14px;height:44px;
+}
+.chat-bar input::placeholder{color:#9AA0AE;}
+.chat-bar input:focus{outline:none;border-color:var(--brass-bright);background:rgba(255,255,255,.16);}
+.chat-bar button{
+  background:var(--brass-bright);color:#1A1200;border-radius:99px;padding:0 20px;
+  font-weight:700;font-size:13.5px;height:44px;flex-shrink:0;
+}
+.chat-bar button:active{transform:scale(.96);}
+.ctrl-row{display:flex;align-items:center;justify-content:center;gap:22px;}
 .ctrl-btn{
   width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.12);
   display:flex;align-items:center;justify-content:center;color:#F1EEE4;font-size:20px;
@@ -353,12 +369,18 @@ input{font-family:inherit;}
   </div>
 
   <div class="call-controls">
-    <button class="ctrl-btn" id="mic-btn" onclick="toggleMic()" title="Mute microphone">
-      <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-    </button>
-    <button class="ctrl-btn" id="cam-btn" onclick="toggleCam()" title="Turn off camera">
-      <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-    </button>
+    <div class="chat-bar">
+      <input id="chat-input" type="text" placeholder="Message the judge or lawyer…" onkeydown="if(event.key==='Enter') sendUserChat();">
+      <button onclick="sendUserChat()">Send</button>
+    </div>
+    <div class="ctrl-row">
+      <button class="ctrl-btn" id="mic-btn" onclick="toggleMic()" title="Mute microphone">
+        <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      </button>
+      <button class="ctrl-btn" id="cam-btn" onclick="toggleCam()" title="Turn off camera">
+        <svg class="ctrl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+      </button>
+    </div>
   </div>
 </div>
 
@@ -382,13 +404,13 @@ input{font-family:inherit;}
      hearings/{caseId}/signal/answer           -> RTCSessionDescription
      hearings/{caseId}/signal/candidates/user  -> { pushId: RTCIceCandidate }
      hearings/{caseId}/signal/candidates/admin -> { pushId: RTCIceCandidate }
-     hearings/{caseId}/messages/{pushId}       -> { from:'judge'|'lawyer',
+     hearings/{caseId}/messages/{pushId}       -> { from:'judge'|'lawyer'|'user',
                                                      text, ts }
 
-   This file only ever WRITES to session/offer/candidates.user, and
-   only ever READS answer/candidates.admin/messages. The Admin Portal
-   (next phase) is the mirror image of that, so the two sides plug
-   together with no changes needed here.
+   This file WRITES to session/offer/candidates.user, and to messages
+   (with from:'user', when the petitioner sends a chat reply). It READS
+   answer/candidates.admin/messages (all of it, including its own
+   messages echoed back so the panel shows both sides of the chat).
 
    REQUIRED FIREBASE RULES for this to work (public, unauthenticated
    citizen side — the case ID itself is the access token, like a
@@ -650,13 +672,21 @@ function listenForMessages(){
     const m=snap.val(); if(!m) return;
     if(emptyEl) emptyEl.remove();
     const bubble=document.createElement('div');
-    bubble.className='msg-bubble';
-    const fromLabel = m.from==='lawyer' ? 'Lawyer' : 'Judge';
+    const isMine = m.from==='user';
+    bubble.className='msg-bubble'+(isMine ? ' mine' : '');
+    const fromLabel = isMine ? 'You' : (m.from==='lawyer' ? 'Lawyer' : 'Judge');
     bubble.innerHTML = `<div class="msg-from">${fromLabel}</div><div class="msg-text"></div>`;
     bubble.querySelector('.msg-text').textContent = m.text || '';
     panel.appendChild(bubble);
     panel.scrollTop = panel.scrollHeight;
   });
+}
+function sendUserChat(){
+  const input=document.getElementById('chat-input');
+  const text=input.value.trim();
+  if(!text || !messagesRef) return;
+  messagesRef.push({ from:'user', text, ts: firebase.database.ServerValue.TIMESTAMP });
+  input.value='';
 }
 
 function toggleMic(){

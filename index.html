@@ -162,6 +162,16 @@ input{font-family:inherit;}
 }
 .waiting-badge .live-dot{background:var(--brass-bright);}
 
+.connect-toast{
+  position:absolute;left:50%;top:calc(74px + var(--safe-top));transform:translateX(-50%) translateY(-140%);
+  background:var(--ok);color:#fff;font-size:13px;font-weight:600;
+  padding:10px 18px;border-radius:99px;z-index:8;box-shadow:0 10px 24px -10px rgba(0,0,0,.5);
+  opacity:0;transition:transform .35s cubic-bezier(.34,1.4,.64,1),opacity .35s;
+  display:flex;align-items:center;gap:8px;pointer-events:none;
+}
+.connect-toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+.connect-toast.warn{background:var(--brass);}
+
 /* message panel: judge/lawyer replies surface here, captions-style */
 .msg-panel{
   position:absolute;left:0;right:0;bottom:0;z-index:4;
@@ -354,6 +364,7 @@ input{font-family:inherit;}
 
   <div class="video-stage">
     <video id="local-video" autoplay muted playsinline></video>
+    <div class="connect-toast" id="connect-toast"></div>
     <div class="video-status" id="video-status" style="display:none;">
       <div class="spinner"></div>
       <p class="big" id="video-status-big">Connecting…</p>
@@ -457,13 +468,19 @@ const db = firebase.database();
 const ICE_SERVERS = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
+    { urls: 'stun:stun1.l.google.com:19302' },
+    // Free public TURN relay (Open Relay Project). This is the actual fix
+    // for calls getting stuck on "Connecting" — STUN alone only works when
+    // both sides can be reached directly, which fails on a lot of mobile
+    // data / office / college networks. TURN relays the media through a
+    // server instead, the same way Zoom/Meet always connect regardless of
+    // network. This free tier is rate-limited; if it ever gets flaky under
+    // real load, swap in a paid TURN provider (Twilio, Metered, Xirsys) —
+    // same iceServers array, nothing else in this file changes.
+    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
   ]
-  // No TURN server here — this is the "free" tier the user asked for.
-  // Most connections work fine on STUN alone; a minority behind strict
-  // corporate/carrier NATs may fail to connect. If that shows up in
-  // testing, a free TURN relay (e.g. Open Relay Project) can be added
-  // to this list later with zero other changes.
 };
 
 let hearing = { caseId:null, userName:null, userAge:null, userCity:null };
@@ -472,6 +489,15 @@ let pc = null;
 let micOn = true, camOn = true;
 let sessionRef = null, offerRef = null, answerRef = null, candUserRef = null, candAdminRef = null, messagesRef = null;
 let connectedOnce = false;
+let connectWatchdog = null;
+
+function showConnectToast(msg, warn){
+  const el=document.getElementById('connect-toast');
+  el.textContent=msg;
+  el.className='connect-toast show'+(warn?' warn':'');
+  clearTimeout(el._hideTimer);
+  el._hideTimer=setTimeout(()=>{ el.classList.remove('show'); }, 4000);
+}
 
 // Small dev convenience for testing before the Admin Portal (case
 // creation) phase exists — shows the exact node to paste into the
@@ -617,6 +643,12 @@ function requestMediaAccess(){
 async function startWebRTC(){
   setVideoStatus(true, 'Connecting…', 'Setting up your line to the court');
   document.getElementById('waiting-badge').style.display='flex';
+  clearTimeout(connectWatchdog);
+  connectWatchdog = setTimeout(()=>{
+    if(pc && pc.connectionState!=='connected'){
+      setVideoStatus(true, 'Still connecting…', 'This is taking longer than usual — your network may be blocking the connection. You can keep waiting, or leave and rejoin.');
+    }
+  }, 20000);
 
   pc = new RTCPeerConnection(ICE_SERVERS);
   localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
@@ -628,14 +660,19 @@ async function startWebRTC(){
     console.log('[hearing] connection state:', pc.connectionState);
     if(pc.connectionState==='connected'){
       connectedOnce=true;
+      clearTimeout(connectWatchdog);
       setVideoStatus(false);
       document.getElementById('waiting-badge').style.display='none';
       document.getElementById('live-dot').classList.add('live');
       document.getElementById('chip-status').textContent='Live — connected to the court';
+      showConnectToast('You are connected — the judge/lawyer can now see and hear you.');
     } else if(pc.connectionState==='disconnected' || pc.connectionState==='failed'){
       document.getElementById('live-dot').classList.remove('live');
       document.getElementById('chip-status').textContent = connectedOnce ? 'Reconnecting…' : 'Waiting for the judge to join';
-      if(connectedOnce) setVideoStatus(true, 'Reconnecting…', 'The line dropped — trying to restore it');
+      if(connectedOnce){
+        setVideoStatus(true, 'Reconnecting…', 'The line dropped — trying to restore it');
+        showConnectToast('Connection lost — reconnecting…', true);
+      }
     }
   };
 
@@ -703,6 +740,7 @@ function toggleCam(){
 }
 
 function teardownWebRTC(){
+  clearTimeout(connectWatchdog);
   if(pc){ try{ pc.close(); }catch(e){} pc=null; }
   if(localStream){ localStream.getTracks().forEach(t=>t.stop()); localStream=null; }
   if(answerRef) answerRef.off();

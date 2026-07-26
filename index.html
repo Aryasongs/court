@@ -467,17 +467,18 @@ const db = firebase.database();
 
 const ICE_SERVERS = {
   iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
+    { urls: 'stun:stun.relay.metered.ca:80' },
+    { urls: 'turn:global.relay.metered.ca:80', username: '00e4eba624973223506fa9ee', credential: 'zgjX8tJY+3lRMt9R' },
+    { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: '00e4eba624973223506fa9ee', credential: 'zgjX8tJY+3lRMt9R' },
+    { urls: 'turn:global.relay.metered.ca:443', username: '00e4eba624973223506fa9ee', credential: 'zgjX8tJY+3lRMt9R' },
+    { urls: 'turns:global.relay.metered.ca:443?transport=tcp', username: '00e4eba624973223506fa9ee', credential: 'zgjX8tJY+3lRMt9R' }
   ]
-  // No TURN server here. A free public TURN (Open Relay Project) was tried,
-  // but its static "openrelayproject" credentials have been deprecated by
-  // the provider (now requires signup + API key), so it was removed rather
-  // than leave a dead/misleading entry in the config. Most connections work
-  // fine on STUN alone; a minority behind strict corporate/carrier NATs may
-  // still fail. If that shows up in testing, add a TURN server with real
-  // working credentials from a provider (Twilio, Metered with an account,
-  // Xirsys) to this array — nothing else in this file needs to change.
+  // Real TURN relay (Metered.ca free tier, account-specific credentials).
+  // This is what actually fixes "stuck on Connecting" — it relays media
+  // through a server when a direct peer-to-peer path isn't possible,
+  // same principle Zoom/Meet rely on. Free tier has a monthly bandwidth
+  // cap; if that's ever hit, upgrade the same Metered account/plan —
+  // nothing else in this file needs to change.
 };
 
 let hearing = { caseId:null, userName:null, userAge:null, userCity:null };

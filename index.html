@@ -468,19 +468,16 @@ const db = firebase.database();
 const ICE_SERVERS = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    // Free public TURN relay (Open Relay Project). This is the actual fix
-    // for calls getting stuck on "Connecting" — STUN alone only works when
-    // both sides can be reached directly, which fails on a lot of mobile
-    // data / office / college networks. TURN relays the media through a
-    // server instead, the same way Zoom/Meet always connect regardless of
-    // network. This free tier is rate-limited; if it ever gets flaky under
-    // real load, swap in a paid TURN provider (Twilio, Metered, Xirsys) —
-    // same iceServers array, nothing else in this file changes.
-    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+    { urls: 'stun:stun1.l.google.com:19302' }
   ]
+  // No TURN server here. A free public TURN (Open Relay Project) was tried,
+  // but its static "openrelayproject" credentials have been deprecated by
+  // the provider (now requires signup + API key), so it was removed rather
+  // than leave a dead/misleading entry in the config. Most connections work
+  // fine on STUN alone; a minority behind strict corporate/carrier NATs may
+  // still fail. If that shows up in testing, add a TURN server with real
+  // working credentials from a provider (Twilio, Metered with an account,
+  // Xirsys) to this array — nothing else in this file needs to change.
 };
 
 let hearing = { caseId:null, userName:null, userAge:null, userCity:null };

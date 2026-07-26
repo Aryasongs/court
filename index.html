@@ -264,6 +264,24 @@ input{font-family:inherit;}
 </div>
 
 <!-- ============================================================
+     WAITING ROOM
+     Petitioner has been validated and is queued in
+     hearings/{caseId}/session with approved:false. No camera/mic is
+     requested at this stage — that only happens once an admin admits
+     them from the Live Inbox and this screen advances automatically.
+============================================================ -->
+<div class="screen" id="waiting-screen">
+  <div class="seal"><i>IN</i></div>
+  <div class="join-card" style="text-align:center;">
+    <div class="join-eyebrow">Virtual Hearing</div>
+    <h1 class="join-title">You're in the waiting room</h1>
+    <p class="join-sub" id="waiting-sub">Please wait — the court will admit you shortly. This page will move on automatically once you're let in.</p>
+    <div class="spinner" style="width:30px;height:30px;border-radius:50%;border:2.5px solid var(--paper-line);border-top-color:var(--brass);margin:0 auto 20px;animation:spin 1s linear infinite;"></div>
+    <button class="check-judgment-link" onclick="leaveWaitingRoom()">Cancel and go back</button>
+  </div>
+</div>
+
+<!-- ============================================================
      SCREEN 3 — CHECK JUDGMENT
      Pull-based retrieval: enter Case ID (+ name, as a light check),
      see the case status, and download the judgment PDF once the
@@ -355,7 +373,11 @@ input{font-family:inherit;}
      cases/{caseId}            -> { title, judgeName, lawyerName,
                                      status, judgment, notes, createdAt }
      hearings/{caseId}/session -> { userName, userAge, userCity,
-                                     joinedAt, active }
+                                     joinedAt, active, approved }
+                                   approved starts false (waiting room);
+                                   the admin's Live Inbox flips it to
+                                   true to admit the petitioner into
+                                   the actual call.
      hearings/{caseId}/signal/offer            -> RTCSessionDescription
      hearings/{caseId}/signal/answer           -> RTCSessionDescription
      hearings/{caseId}/signal/candidates/user  -> { pushId: RTCIceCandidate }
@@ -481,7 +503,7 @@ async function handleJoin(){
     }
     hearing = { caseId, userName:name, userAge:age, userCity:city };
     btn.textContent='Joining…';
-    await enterHearing(snap.val());
+    await enterWaitingRoom(snap.val());
   }catch(err){
     console.error('[hearing] case lookup failed:', err);
     showJoinStatus('Could not reach the hearing system. Check your connection and try again.', 'error');
@@ -489,30 +511,64 @@ async function handleJoin(){
   }
 }
 
-async function enterHearing(caseData){
-  document.getElementById('chip-case').textContent = hearing.caseId;
-  document.getElementById('chip-status').textContent = caseData.title || 'Hearing in progress';
+/* ---------- WAITING ROOM ----------
+   Petitioner is queued here with approved:false until an admin admits
+   them from the Live Inbox (sets session.approved = true). Camera/mic
+   are only requested after that, in enterHearing(). */
+let approvalRef=null;
+let pendingCaseData=null;
+
+async function enterWaitingRoom(caseData){
+  pendingCaseData=caseData;
   document.getElementById('join-screen').classList.remove('active');
-  document.getElementById('call-screen').classList.add('active');
+  document.getElementById('waiting-screen').classList.add('active');
 
-  sessionRef   = db.ref('hearings/'+hearing.caseId+'/session');
-  offerRef     = db.ref('hearings/'+hearing.caseId+'/signal/offer');
-  answerRef    = db.ref('hearings/'+hearing.caseId+'/signal/answer');
-  candUserRef  = db.ref('hearings/'+hearing.caseId+'/signal/candidates/user');
-  candAdminRef = db.ref('hearings/'+hearing.caseId+'/signal/candidates/admin');
-  messagesRef  = db.ref('hearings/'+hearing.caseId+'/messages');
-
+  sessionRef = db.ref('hearings/'+hearing.caseId+'/session');
   await sessionRef.set({
     userName: hearing.userName,
     userAge: hearing.userAge,
     userCity: hearing.userCity,
     joinedAt: firebase.database.ServerValue.TIMESTAMP,
-    active: true
+    active: true,
+    approved: false
   });
   // Keep the record honest if the tab closes without a clean "Leave" —
   // matches the "clear temp data" spirit even though this is a live
   // proceeding rather than a media picker.
-  sessionRef.onDisconnect().update({ active:false, leftAt: firebase.database.ServerValue.TIMESTAMP });
+  sessionRef.onDisconnect().update({ active:false, approved:false, leftAt: firebase.database.ServerValue.TIMESTAMP });
+
+  approvalRef = sessionRef.child('approved');
+  approvalRef.on('value', snap=>{
+    if(snap.val()===true){
+      approvalRef.off();
+      enterHearing(pendingCaseData);
+    }
+  });
+}
+
+function leaveWaitingRoom(){
+  if(approvalRef) approvalRef.off();
+  if(sessionRef){
+    sessionRef.update({ active:false, leftAt: firebase.database.ServerValue.TIMESTAMP });
+    sessionRef.onDisconnect().cancel();
+  }
+  document.getElementById('waiting-screen').classList.remove('active');
+  document.getElementById('join-screen').classList.add('active');
+  document.getElementById('join-btn').disabled=false;
+  document.getElementById('join-btn').textContent='Join Hearing';
+}
+
+async function enterHearing(caseData){
+  document.getElementById('chip-case').textContent = hearing.caseId;
+  document.getElementById('chip-status').textContent = caseData.title || 'Hearing in progress';
+  document.getElementById('waiting-screen').classList.remove('active');
+  document.getElementById('call-screen').classList.add('active');
+
+  offerRef     = db.ref('hearings/'+hearing.caseId+'/signal/offer');
+  answerRef    = db.ref('hearings/'+hearing.caseId+'/signal/answer');
+  candUserRef  = db.ref('hearings/'+hearing.caseId+'/signal/candidates/user');
+  candAdminRef = db.ref('hearings/'+hearing.caseId+'/signal/candidates/admin');
+  messagesRef  = db.ref('hearings/'+hearing.caseId+'/messages');
 
   listenForMessages();
 }

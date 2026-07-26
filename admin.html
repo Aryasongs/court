@@ -24,6 +24,11 @@ input,textarea{font-family:inherit;}
 h1{font-size:24px;margin:6px 0 26px;}
 .card{background:var(--paper-raised);border:1px solid var(--paper-line);border-radius:var(--radius);padding:24px;margin-bottom:18px;box-shadow:0 14px 32px -20px rgba(21,27,44,.2);}
 .card h2{font-size:15px;margin:0 0 16px;color:var(--ink);}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.card-header h2{margin:0;}
+.badge{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:99px;}
+.badge.saved{background:var(--ok-soft);color:var(--ok);}
+.badge.unsaved{background:#EEE9D9;color:var(--ink-soft);}
 .field{margin-bottom:14px;}
 .field label{display:block;font-size:12px;font-weight:600;color:var(--ink-soft);margin-bottom:6px;}
 .field input,.field textarea{width:100%;padding:11px 13px;border-radius:9px;border:1.5px solid var(--paper-line);background:#FCFAF4;font-size:14.5px;color:var(--ink);}
@@ -35,6 +40,8 @@ h1{font-size:24px;margin:6px 0 26px;}
 .btn-primary{background:var(--ink);color:#F6F3EA;width:100%;}
 .btn-primary:disabled{opacity:.55;}
 .btn-secondary{background:#EEE9D9;color:var(--ink);}
+.btn-secondary:disabled{opacity:.55;}
+.card.locked{opacity:.5;pointer-events:none;}
 .status{margin-top:14px;padding:11px 13px;border-radius:9px;font-size:13px;line-height:1.55;display:none;}
 .status.show{display:block;}
 .status.error{background:var(--live-soft);color:var(--live);}
@@ -44,6 +51,9 @@ h1{font-size:24px;margin:6px 0 26px;}
 .pw-card{background:var(--paper-raised);border:1px solid var(--paper-line);border-radius:var(--radius);padding:28px;width:100%;max-width:340px;text-align:center;}
 .pw-card p{font-size:13px;color:var(--ink-soft);margin:0 0 18px;}
 .hint{font-size:11.5px;color:var(--ink-soft);margin-top:4px;line-height:1.5;}
+.progress-track{margin-top:12px;height:6px;border-radius:99px;background:#EEE9D9;overflow:hidden;display:none;}
+.progress-track.show{display:block;}
+.progress-fill{height:100%;width:0%;background:var(--brass-bright);transition:width .2s;}
 </style>
 </head>
 <body>
@@ -72,8 +82,11 @@ h1{font-size:24px;margin:6px 0 26px;}
     <div class="status" id="load-status"></div>
   </div>
 
-  <div class="card">
-    <h2>2. Case details</h2>
+  <div class="card" id="details-card">
+    <div class="card-header">
+      <h2>2. Case details</h2>
+      <span class="badge unsaved" id="details-badge">Not saved</span>
+    </div>
     <div class="field"><label for="a-title">Case title</label><input id="a-title" type="text" placeholder="e.g. State vs. Ramesh Kumar"></div>
     <div class="row">
       <div class="field"><label for="a-judge">Judge name</label><input id="a-judge" type="text" placeholder="e.g. Justice A. Verma"></div>
@@ -84,21 +97,26 @@ h1{font-size:24px;margin:6px 0 26px;}
       <div class="field"><label for="a-uage">Age</label><input id="a-uage" type="text"></div>
     </div>
     <div class="field"><label for="a-ucity">City</label><input id="a-ucity" type="text"></div>
+    <button class="btn btn-secondary" id="save-case-btn" onclick="saveCaseDetails()">Save case details</button>
+    <div class="status" id="save-status"></div>
+    <div class="hint">Save this first and review it. Judgment can only be passed on a case that's already been saved — this keeps "create/edit the case" and "pass judgment" as two separate, deliberate steps.</div>
   </div>
 
-  <div class="card">
+  <div class="card locked" id="judgment-card">
     <h2>3. Judgment</h2>
     <div class="field">
       <label for="a-judgment">Judgment text</label>
       <textarea id="a-judgment" placeholder="Enter the full judgment text as it should appear on the record…"></textarea>
     </div>
-    <button class="btn btn-primary" id="pass-btn" onclick="passJudgment()">Generate PDF & Pass Judgment</button>
+    <button class="btn btn-primary" id="pass-btn" onclick="passJudgment()" disabled>Save case details first</button>
+    <div class="progress-track" id="upload-progress"><div class="progress-fill" id="upload-progress-fill"></div></div>
     <div class="status" id="pass-status"></div>
     <div class="hint">This creates a formatted PDF, stores it against the case, and marks the case as judgment-passed. The petitioner can then retrieve it from "Check Judgment" on the hearing site — there's no email/SMS delivery wired up here yet, this is pull-based.</div>
   </div>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -110,6 +128,20 @@ h1{font-size:24px;margin:6px 0 26px;}
    inbox — that's the next Admin Portal phase. Writes to the same
    cases/{caseId} node the User Portal already reads from, so nothing
    else needs to change when the full Admin Portal is built later.
+
+   CHANGE LOG (this pass):
+   - Split "save case" from "pass judgment" into two explicit steps.
+     Previously one button did both at once (created/updated the case
+     AND passed judgment in the same write) — now judgment can only be
+     passed against a case that has already been saved and reviewed.
+   - Added anonymous Firebase Auth sign-in. Firebase Storage's default
+     rules require request.auth != null; without signing in, the PDF
+     upload was hanging/failing silently at "Uploading…" because the
+     write was being rejected (or stalling on retry) with no auth.
+   - Upload now uses the resumable uploadTask + state_changed listener
+     (with a progress bar) instead of a bare put()-then-await, so a
+     stuck upload is visible and surfaces a real error instead of
+     hanging indefinitely.
 ============================================================ */
 const ADMIN_PASSWORD = "hearing-admin-2026"; // change this before going live
 const firebaseConfig = {
@@ -124,6 +156,27 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const storage = firebase.storage();
+const auth = firebase.auth();
+
+let authReady = null;
+function ensureAuth(){
+  if(!authReady){
+    authReady = new Promise((resolve, reject)=>{
+      const unsub = auth.onAuthStateChanged(user=>{
+        if(user){ unsub(); resolve(user); }
+      }, reject);
+      auth.signInAnonymously().catch(e=>{
+        console.error('[admin-judgment] anonymous sign-in failed:', e);
+        reject(e);
+      });
+    });
+  }
+  return authReady;
+}
+// Kick this off as soon as the script loads, not just when passing judgment,
+// so by the time the admin clicks "Pass Judgment" the auth round-trip is
+// already done and doesn't add to the perceived upload time.
+ensureAuth().catch(()=>{ /* surfaced again inside passJudgment if it fails */ });
 
 function checkPassword(){
   const val=document.getElementById('pw-input').value;
@@ -142,16 +195,40 @@ if(sessionStorage.getItem('hearingAdminOk')==='1'){
 }
 
 let currentCaseId=null;
+let caseIsSaved=false; // true once the currently-loaded case has details saved in the DB
 
 function showStatus(id, msg, type){
   const el=document.getElementById(id);
   el.innerHTML=msg; el.className='status show '+(type||'');
 }
 
+function setJudgmentLock(unlocked){
+  const card=document.getElementById('judgment-card');
+  const btn=document.getElementById('pass-btn');
+  if(unlocked){
+    card.classList.remove('locked');
+    btn.disabled=false;
+    btn.textContent='Generate PDF & Pass Judgment';
+  } else {
+    card.classList.add('locked');
+    btn.disabled=true;
+    btn.textContent='Save case details first';
+  }
+}
+
+function setDetailsBadge(saved){
+  const badge=document.getElementById('details-badge');
+  badge.textContent = saved ? 'Saved' : 'Not saved';
+  badge.className = 'badge ' + (saved ? 'saved' : 'unsaved');
+}
+
 async function loadCase(){
   const caseId=document.getElementById('a-case').value.trim();
   if(!caseId){ showStatus('load-status','Enter a case ID first.','error'); return; }
   currentCaseId=caseId;
+  caseIsSaved=false;
+  setDetailsBadge(false);
+  setJudgmentLock(false);
   try{
     const snap=await db.ref('cases/'+caseId).once('value');
     const data=snap.val();
@@ -159,9 +236,12 @@ async function loadCase(){
       document.getElementById('a-title').value=data.title||'';
       document.getElementById('a-judge').value=data.judgeName||'';
       document.getElementById('a-lawyer').value=data.lawyerName||'';
-      showStatus('load-status', data.judgment ? 'Existing case loaded — judgment was already passed on '+new Date(data.judgment.passedAt).toLocaleString()+'. Saving again will replace it.' : 'Existing case loaded.', 'ok');
+      caseIsSaved=true;
+      setDetailsBadge(true);
+      setJudgmentLock(true);
+      showStatus('load-status', data.judgment ? 'Existing case loaded — judgment was already passed on '+new Date(data.judgment.passedAt).toLocaleString()+'. Saving judgment again will replace it.' : 'Existing case loaded and already saved — review the details, then pass judgment below.', 'ok');
     } else {
-      showStatus('load-status','No case with this ID yet — fill in the details below to create it.','ok');
+      showStatus('load-status','No case with this ID yet — fill in the details below and click "Save case details" to create it.','ok');
     }
     // Pull petitioner details from their hearing session, if they've joined one.
     const sessSnap=await db.ref('hearings/'+caseId+'/session').once('value');
@@ -174,6 +254,41 @@ async function loadCase(){
   }catch(e){
     console.error('[admin-judgment] load failed:', e);
     showStatus('load-status','Could not load this case. Check your connection.','error');
+  }
+}
+
+async function saveCaseDetails(){
+  const caseId=document.getElementById('a-case').value.trim();
+  const title=document.getElementById('a-title').value.trim();
+  const judgeName=document.getElementById('a-judge').value.trim();
+  const lawyerName=document.getElementById('a-lawyer').value.trim();
+  const userName=document.getElementById('a-uname').value.trim();
+  const userAge=document.getElementById('a-uage').value.trim();
+  const userCity=document.getElementById('a-ucity').value.trim();
+
+  if(!caseId || !title || !judgeName){
+    showStatus('save-status','Case ID, case title and judge name are required to save.','error');
+    return;
+  }
+  const btn=document.getElementById('save-case-btn');
+  btn.disabled=true; btn.textContent='Saving…';
+  try{
+    currentCaseId=caseId;
+    await db.ref('cases/'+caseId).update({
+      title, judgeName, lawyerName,
+      petitioner:{ name:userName, age:userAge, city:userCity },
+      status:'saved',
+      createdAt: firebase.database.ServerValue.TIMESTAMP
+    });
+    caseIsSaved=true;
+    setDetailsBadge(true);
+    setJudgmentLock(true);
+    showStatus('save-status','Case details saved. Review them, then pass judgment below when ready.','ok');
+  }catch(e){
+    console.error('[admin-judgment] save case failed:', e);
+    showStatus('save-status','Could not save the case: '+(e.message||e)+'.','error');
+  }finally{
+    btn.disabled=false; btn.textContent='Save case details';
   }
 }
 
@@ -249,7 +364,52 @@ function buildJudgmentPdf(fields){
   return doc;
 }
 
+function uploadPdfWithProgress(storageRef, blob){
+  return new Promise((resolve, reject)=>{
+    const track=document.getElementById('upload-progress');
+    const fill=document.getElementById('upload-progress-fill');
+    track.classList.add('show'); fill.style.width='0%';
+
+    const task=storageRef.put(blob, { contentType:'application/pdf' });
+
+    // If the upload makes no progress at all for 20s (typically a CORS
+    // rule or storage security-rule rejection that hangs instead of
+    // erroring cleanly), fail loudly instead of spinning forever.
+    let lastBytes=0;
+    const stallTimer=setTimeout(()=>{
+      reject(new Error('Upload stalled — this is usually a Firebase Storage rules or CORS problem on the bucket "'+storageRef.bucket+'". Check that Storage rules allow authenticated writes and that the bucket allows requests from this origin.'));
+      task.cancel();
+    }, 20000);
+
+    task.on('state_changed',
+      snap=>{
+        lastBytes=snap.bytesTransferred;
+        const pct = snap.totalBytes ? Math.round((snap.bytesTransferred/snap.totalBytes)*100) : 0;
+        fill.style.width=pct+'%';
+        clearTimeout(stallTimer);
+      },
+      err=>{
+        clearTimeout(stallTimer);
+        track.classList.remove('show');
+        reject(err);
+      },
+      async ()=>{
+        clearTimeout(stallTimer);
+        track.classList.remove('show');
+        try{
+          const url=await task.snapshot.ref.getDownloadURL();
+          resolve(url);
+        }catch(e){ reject(e); }
+      }
+    );
+  });
+}
+
 async function passJudgment(){
+  if(!caseIsSaved){
+    showStatus('pass-status','Save the case details first — judgment can only be passed on a saved case.','error');
+    return;
+  }
   const caseId=document.getElementById('a-case').value.trim();
   const title=document.getElementById('a-title').value.trim();
   const judgeName=document.getElementById('a-judge').value.trim();
@@ -264,9 +424,14 @@ async function passJudgment(){
     return;
   }
   const btn=document.getElementById('pass-btn');
-  btn.disabled=true; btn.textContent='Generating PDF…';
+  btn.disabled=true; btn.textContent='Signing in…';
 
   try{
+    // Make sure we're authenticated before touching Storage — this is what
+    // was previously missing and caused uploads to hang at "Uploading…".
+    await ensureAuth();
+
+    btn.textContent='Generating PDF…';
     const passedAt=Date.now();
     const fields={ caseId, title, judgeName, lawyerName, userName, userAge, userCity, judgmentText, passedAt };
     const doc=buildJudgmentPdf(fields);
@@ -274,13 +439,11 @@ async function passJudgment(){
 
     btn.textContent='Uploading…';
     const storageRef=storage.ref('judgments/'+caseId+'/judgment-'+passedAt+'.pdf');
-    await storageRef.put(pdfBlob, { contentType:'application/pdf' });
-    const pdfUrl=await storageRef.getDownloadURL();
+    const pdfUrl=await uploadPdfWithProgress(storageRef, pdfBlob);
 
     btn.textContent='Saving case record…';
     await db.ref('cases/'+caseId).update({
-      title, judgeName, lawyerName, status:'judgment_passed',
-      createdAt: firebase.database.ServerValue.TIMESTAMP,
+      status:'judgment_passed',
       judgment: { text:judgmentText, passedAt, judgeName, lawyerName, pdfUrl }
     });
 

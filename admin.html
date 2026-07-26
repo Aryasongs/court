@@ -104,7 +104,6 @@ h1{font-size:24px;margin:6px 0 18px;}
 .leave-btn{background:rgba(162,59,59,.18);color:#F4B9B0;border:1px solid rgba(162,59,59,.4);padding:8px 16px;border-radius:99px;font-size:12.5px;font-weight:600;}
 .video-stage{position:relative;flex:1;overflow:hidden;background:#0D1119;}
 #remote-video{width:100%;height:100%;object-fit:cover;background:#0D1119;}
-#local-video{position:absolute;width:100px;height:140px;right:14px;bottom:calc(240px + var(--safe-bottom));border-radius:10px;object-fit:cover;transform:scaleX(-1);border:1.5px solid rgba(255,255,255,.25);z-index:4;background:#1A2030;}
 .video-status{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;color:#C9CEDA;z-index:2;}
 .video-status .spinner{width:28px;height:28px;border-radius:50%;border:2.5px solid rgba(255,255,255,.18);border-top-color:var(--brass-bright);margin:0 auto 12px;animation:spin 1s linear infinite;}
 @keyframes spin{to{transform:rotate(360deg);}}
@@ -118,8 +117,6 @@ h1{font-size:24px;margin:6px 0 18px;}
 .chat-bar input{flex:1;background:#161C2B;color:#F1EEE4;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:0 12px;font-size:14px;}
 .chat-bar input,.chat-bar select{height:42px;}
 .chat-bar button{background:var(--brass-bright);color:#1A1200;border-radius:8px;padding:0 16px;font-weight:700;font-size:13px;height:42px;}
-.mic-toggle{position:absolute;left:14px;bottom:calc(240px + var(--safe-bottom));background:rgba(0,0,0,.5);color:#F1EEE4;border:1px solid rgba(255,255,255,.2);border-radius:99px;padding:9px 14px;font-size:12.5px;z-index:4;}
-.mic-toggle.off{background:rgba(162,59,59,.5);}
 </style>
 </head>
 <body>
@@ -226,8 +223,6 @@ h1{font-size:24px;margin:6px 0 18px;}
   </div>
   <div class="video-stage">
     <video id="remote-video" autoplay playsinline></video>
-    <video id="local-video" autoplay muted playsinline></video>
-    <button class="mic-toggle" id="mic-btn" onclick="toggleMic()">Mute</button>
     <div class="video-status" id="video-status">
       <div class="spinner"></div>
       <p id="video-status-text">Connecting to petitioner…</p>
@@ -429,26 +424,21 @@ function openByCaseId(){
   openCase(caseId);
 }
 
-let currentCaseId=null, localStream=null, pc=null, micOn=true;
+let currentCaseId=null, pc=null;
 let offerRef=null, answerRef=null, candUserRef=null, candAdminRef=null, messagesRef=null, sessionRef=null;
 
+// The admin side NEVER requests camera/mic access — it only ever
+// RECEIVES the petitioner's video/audio (recvonly transceivers below).
+// The judge/lawyer reply in writing via the chat bar, not by speaking
+// on camera, so no local media capture is needed on this end at all.
 async function openCase(caseId){
   currentCaseId=caseId;
   document.getElementById('chip-case').textContent=caseId;
   document.getElementById('chip-status').textContent='Connecting…';
   document.getElementById('call-screen').classList.add('active');
   document.getElementById('video-status').style.display='flex';
-  document.getElementById('video-status-text').textContent='Requesting camera & microphone…';
+  document.getElementById('video-status-text').textContent='Waiting for the petitioner…';
   document.getElementById('msg-panel').innerHTML='';
-
-  try{
-    localStream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user' }, audio:true });
-    document.getElementById('local-video').srcObject = localStream;
-  }catch(e){
-    console.error('[admin] getUserMedia failed:', e);
-    document.getElementById('video-status-text').textContent='Could not access camera/mic — check browser permissions.';
-    return;
-  }
 
   sessionRef   = db.ref('hearings/'+caseId+'/session');
   offerRef     = db.ref('hearings/'+caseId+'/signal/offer');
@@ -475,7 +465,10 @@ async function openCase(caseId){
   }
 
   pc = new RTCPeerConnection(ICE_SERVERS);
-  localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+  // recvonly: this negotiates audio+video reception without ever
+  // opening the admin's own camera/mic.
+  pc.addTransceiver('video', { direction:'recvonly' });
+  pc.addTransceiver('audio', { direction:'recvonly' });
   pc.ontrack = e=>{ document.getElementById('remote-video').srcObject = e.streams[0]; };
   pc.onicecandidate = e=>{ if(e.candidate) candAdminRef.push(e.candidate.toJSON()); };
   pc.onconnectionstatechange = ()=>{
@@ -503,8 +496,10 @@ function listenForMessages(){
   messagesRef.orderByChild('ts').on('child_added', snap=>{
     const m=snap.val(); if(!m) return;
     const bubble=document.createElement('div');
-    bubble.className='msg-bubble mine';
-    bubble.innerHTML = `<div class="msg-from">${m.from==='lawyer'?'Lawyer':'Judge'}</div><div></div>`;
+    const isMine = m.from==='judge' || m.from==='lawyer';
+    bubble.className='msg-bubble'+(isMine ? ' mine' : '');
+    const label = m.from==='lawyer' ? 'Lawyer' : m.from==='judge' ? 'Judge' : 'Petitioner';
+    bubble.innerHTML = `<div class="msg-from">${label}</div><div></div>`;
     bubble.querySelector('div:last-child').textContent = m.text||'';
     panel.appendChild(bubble);
     panel.scrollTop = panel.scrollHeight;
@@ -518,22 +513,14 @@ function sendChat(){
   messagesRef.push({ from, text, ts: firebase.database.ServerValue.TIMESTAMP });
   input.value='';
 }
-function toggleMic(){
-  if(!localStream) return;
-  micOn=!micOn;
-  localStream.getAudioTracks().forEach(t=>t.enabled=micOn);
-  document.getElementById('mic-btn').classList.toggle('off', !micOn);
-  document.getElementById('mic-btn').textContent = micOn ? 'Mute' : 'Unmute';
-}
 function leaveCall(){
   if(pc){ try{ pc.close(); }catch(e){} pc=null; }
-  if(localStream){ localStream.getTracks().forEach(t=>t.stop()); localStream=null; }
   if(candUserRef) candUserRef.off();
   if(messagesRef) messagesRef.off();
   document.getElementById('call-screen').classList.remove('active');
   currentCaseId=null;
 }
-window.addEventListener('beforeunload', ()=>{ if(pc) pc.close(); if(localStream) localStream.getTracks().forEach(t=>t.stop()); });
+window.addEventListener('beforeunload', ()=>{ if(pc) pc.close(); });
 
 /* ============================================================
    TAB 3 — PASS JUDGMENT

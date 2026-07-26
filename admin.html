@@ -269,11 +269,11 @@ const auth = firebase.auth();
 
 const ICE_SERVERS = { iceServers:[
   { urls:'stun:stun.l.google.com:19302' },
-  { urls:'stun:stun1.l.google.com:19302' },
-  { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+  { urls:'stun:stun1.l.google.com:19302' }
 ] };
+// No TURN server — Open Relay Project's free static credentials are
+// deprecated by the provider now. Add a real TURN provider here later
+// if strict-NAT connections need it; nothing else changes.
 
 /* ---------- AUTH GATE ---------- */
 function checkPassword(){
@@ -472,10 +472,6 @@ async function openCase(caseId){
   }
 
   pc = new RTCPeerConnection(ICE_SERVERS);
-  // recvonly: this negotiates audio+video reception without ever
-  // opening the admin's own camera/mic.
-  pc.addTransceiver('video', { direction:'recvonly' });
-  pc.addTransceiver('audio', { direction:'recvonly' });
   pc.ontrack = e=>{ document.getElementById('remote-video').srcObject = e.streams[0]; };
   pc.onicecandidate = e=>{ if(e.candidate) candAdminRef.push(e.candidate.toJSON()); };
   pc.onconnectionstatechange = ()=>{
@@ -497,6 +493,12 @@ async function openCase(caseId){
   }, 20000);
 
   await pc.setRemoteDescription(new RTCSessionDescription(offer));
+  // Apply the offer first (this makes the browser create transceivers that
+  // are already correctly matched to the petitioner's video+audio), THEN
+  // flip them to recvonly. This is the reliable order — creating our own
+  // recvonly transceivers beforehand risked a mismatch that could stall
+  // the connection.
+  pc.getTransceivers().forEach(t=>{ try{ t.direction='recvonly'; }catch(e){} });
   const answer = await pc.createAnswer();
   await pc.setLocalDescription(answer);
   await answerRef.set({ type:answer.type, sdp:answer.sdp, ts:firebase.database.ServerValue.TIMESTAMP });

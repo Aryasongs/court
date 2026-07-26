@@ -267,7 +267,13 @@ const db = firebase.database();
 const storage = firebase.storage();
 const auth = firebase.auth();
 
-const ICE_SERVERS = { iceServers:[ { urls:'stun:stun.l.google.com:19302' }, { urls:'stun:stun1.l.google.com:19302' } ] };
+const ICE_SERVERS = { iceServers:[
+  { urls:'stun:stun.l.google.com:19302' },
+  { urls:'stun:stun1.l.google.com:19302' },
+  { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+] };
 
 /* ---------- AUTH GATE ---------- */
 function checkPassword(){
@@ -424,7 +430,7 @@ function openByCaseId(){
   openCase(caseId);
 }
 
-let currentCaseId=null, pc=null;
+let currentCaseId=null, pc=null, connectWatchdog=null;
 let offerRef=null, answerRef=null, candUserRef=null, candAdminRef=null, messagesRef=null, sessionRef=null;
 
 // The admin side NEVER requests camera/mic access — it only ever
@@ -449,6 +455,7 @@ async function openCase(caseId){
 
   const sessSnap=await sessionRef.once('value');
   const sessVal=sessSnap.val();
+  const petitionerName = (sessVal && sessVal.userName) || 'the petitioner';
   if(sessVal && !sessVal.approved){ await sessionRef.child('approved').set(true); }
 
   let offer=null;
@@ -456,11 +463,11 @@ async function openCase(caseId){
     const offerSnap=await offerRef.once('value');
     const val=offerSnap.val();
     if(val && val.sdp){ offer=val; break; }
-    document.getElementById('video-status-text').textContent='Waiting for the petitioner to connect their camera…';
+    document.getElementById('video-status-text').textContent='Waiting for '+petitionerName+' to connect their camera…';
     await new Promise(r=>setTimeout(r, 1500));
   }
   if(!offer){
-    document.getElementById('video-status-text').textContent='No offer found yet — the petitioner may not have joined, or denied camera access. Try again in a moment.';
+    document.getElementById('video-status-text').textContent='No offer found yet — '+petitionerName+' may not have joined, or denied camera access. Try again in a moment.';
     return;
   }
 
@@ -473,12 +480,21 @@ async function openCase(caseId){
   pc.onicecandidate = e=>{ if(e.candidate) candAdminRef.push(e.candidate.toJSON()); };
   pc.onconnectionstatechange = ()=>{
     if(pc.connectionState==='connected'){
+      clearTimeout(connectWatchdog);
       document.getElementById('video-status').style.display='none';
-      document.getElementById('chip-status').textContent='Live — connected to petitioner';
+      document.getElementById('chip-status').textContent='Live — connected to '+petitionerName;
     } else if(pc.connectionState==='disconnected' || pc.connectionState==='failed'){
       document.getElementById('chip-status').textContent='Reconnecting…';
     }
   };
+
+  clearTimeout(connectWatchdog);
+  connectWatchdog=setTimeout(()=>{
+    if(pc && pc.connectionState!=='connected'){
+      document.getElementById('video-status').style.display='flex';
+      document.getElementById('video-status-text').textContent='Still connecting — this is taking longer than usual. '+petitionerName+"'s network may be blocking the connection. You can keep waiting, or leave and try opening the case again.";
+    }
+  }, 20000);
 
   await pc.setRemoteDescription(new RTCSessionDescription(offer));
   const answer = await pc.createAnswer();
@@ -514,6 +530,7 @@ function sendChat(){
   input.value='';
 }
 function leaveCall(){
+  clearTimeout(connectWatchdog);
   if(pc){ try{ pc.close(); }catch(e){} pc=null; }
   if(candUserRef) candUserRef.off();
   if(messagesRef) messagesRef.off();

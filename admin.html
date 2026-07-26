@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Virtual Hearing — Admin: Pass Judgment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#151B2C; --ink-soft:#4B5165; --paper:#F6F3EA; --paper-raised:#FFFFFF;
+  --paper-line:#DED6BE; --brass:#8C6A2F; --brass-bright:#B98B2E;
+  --live:#A23B3B; --live-soft:#F4E4E1; --ok:#3B6B4E; --ok-soft:#E7EFE9; --radius:14px;
+  --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;min-height:100%;}
+h1,h2,.serif{font-family:'Source Serif 4',Georgia,serif;}
+button{font-family:inherit;border:none;background:none;cursor:pointer;}
+input,textarea{font-family:inherit;}
+.wrap{max-width:640px;margin:0 auto;padding:calc(28px + var(--safe-top)) 20px calc(60px + var(--safe-bottom));}
+.eyebrow{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);font-weight:600;}
+h1{font-size:24px;margin:6px 0 26px;}
+.card{background:var(--paper-raised);border:1px solid var(--paper-line);border-radius:var(--radius);padding:24px;margin-bottom:18px;box-shadow:0 14px 32px -20px rgba(21,27,44,.2);}
+.card h2{font-size:15px;margin:0 0 16px;color:var(--ink);}
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--ink-soft);margin-bottom:6px;}
+.field input,.field textarea{width:100%;padding:11px 13px;border-radius:9px;border:1.5px solid var(--paper-line);background:#FCFAF4;font-size:14.5px;color:var(--ink);}
+.field input:focus,.field textarea:focus{outline:none;border-color:var(--brass);background:#fff;}
+.field textarea{min-height:150px;resize:vertical;line-height:1.55;}
+.row{display:flex;gap:12px;}
+.row .field{flex:1;}
+.btn{padding:12px 22px;border-radius:9px;font-weight:600;font-size:14px;}
+.btn-primary{background:var(--ink);color:#F6F3EA;width:100%;}
+.btn-primary:disabled{opacity:.55;}
+.btn-secondary{background:#EEE9D9;color:var(--ink);}
+.status{margin-top:14px;padding:11px 13px;border-radius:9px;font-size:13px;line-height:1.55;display:none;}
+.status.show{display:block;}
+.status.error{background:var(--live-soft);color:var(--live);}
+.status.ok{background:var(--ok-soft);color:var(--ok);}
+.status a{color:var(--ok);font-weight:600;}
+.pw-screen{position:fixed;inset:0;background:var(--paper);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20;}
+.pw-card{background:var(--paper-raised);border:1px solid var(--paper-line);border-radius:var(--radius);padding:28px;width:100%;max-width:340px;text-align:center;}
+.pw-card p{font-size:13px;color:var(--ink-soft);margin:0 0 18px;}
+.hint{font-size:11.5px;color:var(--ink-soft);margin-top:4px;line-height:1.5;}
+</style>
+</head>
+<body>
+
+<div class="pw-screen" id="pw-screen">
+  <div class="pw-card">
+    <h2 class="serif">Admin Access</h2>
+    <p>Enter the admin password to continue.</p>
+    <input type="password" id="pw-input" placeholder="Password" style="width:100%;padding:11px 13px;border-radius:9px;border:1.5px solid var(--paper-line);font-size:14.5px;margin-bottom:12px;">
+    <button class="btn btn-primary" onclick="checkPassword()">Enter</button>
+    <div class="status error" id="pw-error" style="margin-top:12px;">Incorrect password.</div>
+  </div>
+</div>
+
+<div class="wrap" id="main-wrap" style="display:none;">
+  <div class="eyebrow">Virtual Hearing — Admin</div>
+  <h1>Pass Judgment</h1>
+
+  <div class="card">
+    <h2>1. Case</h2>
+    <div class="field">
+      <label for="a-case">Case ID</label>
+      <input id="a-case" type="text" placeholder="e.g. CASE-2026-0417" autocapitalize="characters">
+    </div>
+    <button class="btn btn-secondary" onclick="loadCase()">Load case</button>
+    <div class="status" id="load-status"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Case details</h2>
+    <div class="field"><label for="a-title">Case title</label><input id="a-title" type="text" placeholder="e.g. State vs. Ramesh Kumar"></div>
+    <div class="row">
+      <div class="field"><label for="a-judge">Judge name</label><input id="a-judge" type="text" placeholder="e.g. Justice A. Verma"></div>
+      <div class="field"><label for="a-lawyer">Lawyer name</label><input id="a-lawyer" type="text" placeholder="e.g. Adv. S. Rao"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="a-uname">Petitioner name</label><input id="a-uname" type="text"></div>
+      <div class="field"><label for="a-uage">Age</label><input id="a-uage" type="text"></div>
+    </div>
+    <div class="field"><label for="a-ucity">City</label><input id="a-ucity" type="text"></div>
+  </div>
+
+  <div class="card">
+    <h2>3. Judgment</h2>
+    <div class="field">
+      <label for="a-judgment">Judgment text</label>
+      <textarea id="a-judgment" placeholder="Enter the full judgment text as it should appear on the record…"></textarea>
+    </div>
+    <button class="btn btn-primary" id="pass-btn" onclick="passJudgment()">Generate PDF & Pass Judgment</button>
+    <div class="status" id="pass-status"></div>
+    <div class="hint">This creates a formatted PDF, stores it against the case, and marks the case as judgment-passed. The petitioner can then retrieve it from "Check Judgment" on the hearing site — there's no email/SMS delivery wired up here yet, this is pull-based.</div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+/* ============================================================
+   ADMIN — PASS JUDGMENT (first slice of the Admin Portal)
+   Fixed-password gate per the earlier decision. This intentionally
+   only covers case details + judgment, not the full case list / live
+   inbox — that's the next Admin Portal phase. Writes to the same
+   cases/{caseId} node the User Portal already reads from, so nothing
+   else needs to change when the full Admin Portal is built later.
+============================================================ */
+const ADMIN_PASSWORD = "hearing-admin-2026"; // change this before going live
+const firebaseConfig = {
+  apiKey:"AIzaSyC30TcmMVhP_8HdFYS1WufRiZwSDYNMTF0",
+  authDomain:"pulse2-92372.firebaseapp.com",
+  databaseURL:"https://pulse2-92372-default-rtdb.firebaseio.com",
+  projectId:"pulse2-92372",
+  storageBucket:"pulse2-92372.firebasestorage.app",
+  messagingSenderId:"276235725177",
+  appId:"1:276235725177:web:0f4e0789fae80a435927a8"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const storage = firebase.storage();
+
+function checkPassword(){
+  const val=document.getElementById('pw-input').value;
+  const errEl=document.getElementById('pw-error');
+  if(val===ADMIN_PASSWORD){
+    sessionStorage.setItem('hearingAdminOk','1');
+    document.getElementById('pw-screen').style.display='none';
+    document.getElementById('main-wrap').style.display='block';
+  } else {
+    errEl.classList.add('show');
+  }
+}
+if(sessionStorage.getItem('hearingAdminOk')==='1'){
+  document.getElementById('pw-screen').style.display='none';
+  document.getElementById('main-wrap').style.display='block';
+}
+
+let currentCaseId=null;
+
+function showStatus(id, msg, type){
+  const el=document.getElementById(id);
+  el.innerHTML=msg; el.className='status show '+(type||'');
+}
+
+async function loadCase(){
+  const caseId=document.getElementById('a-case').value.trim();
+  if(!caseId){ showStatus('load-status','Enter a case ID first.','error'); return; }
+  currentCaseId=caseId;
+  try{
+    const snap=await db.ref('cases/'+caseId).once('value');
+    const data=snap.val();
+    if(data){
+      document.getElementById('a-title').value=data.title||'';
+      document.getElementById('a-judge').value=data.judgeName||'';
+      document.getElementById('a-lawyer').value=data.lawyerName||'';
+      showStatus('load-status', data.judgment ? 'Existing case loaded — judgment was already passed on '+new Date(data.judgment.passedAt).toLocaleString()+'. Saving again will replace it.' : 'Existing case loaded.', 'ok');
+    } else {
+      showStatus('load-status','No case with this ID yet — fill in the details below to create it.','ok');
+    }
+    // Pull petitioner details from their hearing session, if they've joined one.
+    const sessSnap=await db.ref('hearings/'+caseId+'/session').once('value');
+    const sess=sessSnap.val();
+    if(sess){
+      document.getElementById('a-uname').value=sess.userName||'';
+      document.getElementById('a-uage').value=sess.userAge||'';
+      document.getElementById('a-ucity').value=sess.userCity||'';
+    }
+  }catch(e){
+    console.error('[admin-judgment] load failed:', e);
+    showStatus('load-status','Could not load this case. Check your connection.','error');
+  }
+}
+
+function buildJudgmentPdf(fields){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'mm', format:'a4' });
+  const pageW=210, marginX=22; let y=26;
+
+  // -- seal + header --
+  doc.setDrawColor(140,106,47); doc.setLineWidth(0.6);
+  doc.circle(pageW/2, 18, 8, 'S');
+  doc.setFont('times','bold'); doc.setFontSize(9); doc.setTextColor(140,106,47);
+  doc.text('IN', pageW/2, 20, { align:'center' });
+  y=34;
+  doc.setFont('times','bold'); doc.setFontSize(15); doc.setTextColor(21,27,44);
+  doc.text('RECORD OF VIRTUAL HEARING & JUDGMENT', pageW/2, y, { align:'center' });
+  y+=6;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(75,81,101);
+  doc.text('System-generated record — Case ID '+fields.caseId, pageW/2, y, { align:'center' });
+  y+=10;
+  doc.setDrawColor(222,214,190); doc.setLineWidth(0.3);
+  doc.line(marginX, y, pageW-marginX, y);
+  y+=10;
+
+  function sectionHeading(t){
+    doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(140,106,47);
+    doc.text(t.toUpperCase(), marginX, y); y+=6.5;
+  }
+  function kv(label,val){
+    doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(75,81,101);
+    doc.text(label+':', marginX, y);
+    doc.setFont('helvetica','normal'); doc.setTextColor(21,27,44);
+    doc.text(String(val||'—'), marginX+38, y);
+    y+=6.5;
+  }
+
+  sectionHeading('Case information');
+  kv('Case title', fields.title);
+  kv('Case ID', fields.caseId);
+  kv('Judgment date', new Date(fields.passedAt).toLocaleString());
+  y+=4;
+
+  sectionHeading('Parties');
+  kv('Petitioner', fields.userName);
+  kv('Age', fields.userAge);
+  kv('City', fields.userCity);
+  y+=4;
+
+  sectionHeading('Presiding');
+  kv('Judge', fields.judgeName);
+  kv('Counsel', fields.lawyerName);
+  y+=6;
+
+  sectionHeading('Judgment');
+  doc.setFont('times','normal'); doc.setFontSize(11); doc.setTextColor(21,27,44);
+  const lines=doc.splitTextToSize(fields.judgmentText||'', pageW-marginX*2);
+  lines.forEach(line=>{
+    if(y>270){ doc.addPage(); y=26; }
+    doc.text(line, marginX, y);
+    y+=6.2;
+  });
+
+  // -- footer on every page --
+  const pageCount=doc.internal.getNumberOfPages();
+  for(let i=1;i<=pageCount;i++){
+    doc.setPage(i);
+    doc.setDrawColor(222,214,190); doc.setLineWidth(0.3);
+    doc.line(marginX, 283, pageW-marginX, 283);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(120,126,140);
+    doc.text('This is a system-generated record issued via Virtual Hearing. Generated '+new Date(fields.passedAt).toLocaleString()+'.', marginX, 288);
+    doc.text('Page '+i+' of '+pageCount, pageW-marginX, 288, { align:'right' });
+  }
+  return doc;
+}
+
+async function passJudgment(){
+  const caseId=document.getElementById('a-case').value.trim();
+  const title=document.getElementById('a-title').value.trim();
+  const judgeName=document.getElementById('a-judge').value.trim();
+  const lawyerName=document.getElementById('a-lawyer').value.trim();
+  const userName=document.getElementById('a-uname').value.trim();
+  const userAge=document.getElementById('a-uage').value.trim();
+  const userCity=document.getElementById('a-ucity').value.trim();
+  const judgmentText=document.getElementById('a-judgment').value.trim();
+
+  if(!caseId || !title || !judgeName || !judgmentText){
+    showStatus('pass-status','Case ID, case title, judge name and judgment text are all required.','error');
+    return;
+  }
+  const btn=document.getElementById('pass-btn');
+  btn.disabled=true; btn.textContent='Generating PDF…';
+
+  try{
+    const passedAt=Date.now();
+    const fields={ caseId, title, judgeName, lawyerName, userName, userAge, userCity, judgmentText, passedAt };
+    const doc=buildJudgmentPdf(fields);
+    const pdfBlob=doc.output('blob');
+
+    btn.textContent='Uploading…';
+    const storageRef=storage.ref('judgments/'+caseId+'/judgment-'+passedAt+'.pdf');
+    await storageRef.put(pdfBlob, { contentType:'application/pdf' });
+    const pdfUrl=await storageRef.getDownloadURL();
+
+    btn.textContent='Saving case record…';
+    await db.ref('cases/'+caseId).update({
+      title, judgeName, lawyerName, status:'judgment_passed',
+      createdAt: firebase.database.ServerValue.TIMESTAMP,
+      judgment: { text:judgmentText, passedAt, judgeName, lawyerName, pdfUrl }
+    });
+
+    showStatus('pass-status', 'Judgment passed and PDF generated. <a href="'+pdfUrl+'" target="_blank" rel="noopener">Open the PDF</a> — the petitioner can now retrieve it from "Check Judgment" using Case ID <b>'+caseId+'</b>.', 'ok');
+  }catch(e){
+    console.error('[admin-judgment] pass judgment failed:', e);
+    showStatus('pass-status','Something went wrong generating or saving the judgment: '+(e.message||e)+'. Nothing was published — please try again.','error');
+  }finally{
+    btn.disabled=false; btn.textContent='Generate PDF & Pass Judgment';
+  }
+}
+</script>
+</body>
+</html>

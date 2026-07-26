@@ -268,12 +268,14 @@ const storage = firebase.storage();
 const auth = firebase.auth();
 
 const ICE_SERVERS = { iceServers:[
-  { urls:'stun:stun.l.google.com:19302' },
-  { urls:'stun:stun1.l.google.com:19302' }
+  { urls: 'stun:stun.relay.metered.ca:80' },
+  { urls: 'turn:global.relay.metered.ca:80', username: '00e4eba624973223506fa9ee', credential: 'zgjX8tJY+3lRMt9R' },
+  { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: '00e4eba624973223506fa9ee', credential: 'zgjX8tJY+3lRMt9R' },
+  { urls: 'turn:global.relay.metered.ca:443', username: '00e4eba624973223506fa9ee', credential: 'zgjX8tJY+3lRMt9R' },
+  { urls: 'turns:global.relay.metered.ca:443?transport=tcp', username: '00e4eba624973223506fa9ee', credential: 'zgjX8tJY+3lRMt9R' }
 ] };
-// No TURN server — Open Relay Project's free static credentials are
-// deprecated by the provider now. Add a real TURN provider here later
-// if strict-NAT connections need it; nothing else changes.
+// Real TURN relay (Metered.ca free tier). Same credentials as the user
+// side — both ends need to be able to relay through the same servers.
 
 /* ---------- AUTH GATE ---------- */
 function checkPassword(){

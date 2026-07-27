@@ -488,6 +488,7 @@ let micOn = true, camOn = true;
 let sessionRef = null, offerRef = null, answerRef = null, candUserRef = null, candAdminRef = null, messagesRef = null;
 let connectedOnce = false;
 let connectWatchdog = null;
+let pendingRemoteCandidates = [];
 
 function showConnectToast(msg, warn){
   const el=document.getElementById('connect-toast');
@@ -648,6 +649,18 @@ async function startWebRTC(){
     }
   }, 20000);
 
+  // FIX: clear any leftover offer/answer/candidates from a previous attempt
+  // on this case ID before starting a fresh negotiation. Without this, a
+  // stale answer left over from an earlier session gets delivered instantly
+  // by the answerRef listener below and gets applied to this BRAND NEW
+  // RTCPeerConnection — corrupting the offer/answer pairing so the call can
+  // never reach "connected". This was the main cause of the permanent
+  // "Connecting…" hang.
+  pendingRemoteCandidates = [];
+  await Promise.all([
+    offerRef.remove(), answerRef.remove(), candUserRef.remove(), candAdminRef.remove()
+  ]).catch(e=>console.error('[hearing] clearing stale signaling failed:', e));
+
   pc = new RTCPeerConnection(ICE_SERVERS);
   localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
@@ -680,15 +693,27 @@ async function startWebRTC(){
 
   answerRef.on('value', async snap=>{
     const val=snap.val();
-    if(val && val.sdp && pc.signalingState!=='stable' && !pc.currentRemoteDescription){
-      try{ await pc.setRemoteDescription(new RTCSessionDescription(val)); }
+    if(val && val.sdp && !pc.currentRemoteDescription){
+      try{
+        await pc.setRemoteDescription(new RTCSessionDescription(val));
+        // FIX: flush any ICE candidates that arrived before the remote
+        // description was ready (trickle-ICE ordering race).
+        for(const c of pendingRemoteCandidates){
+          await pc.addIceCandidate(c).catch(e=>console.error('[hearing] queued addIceCandidate failed:', e));
+        }
+        pendingRemoteCandidates=[];
+      }
       catch(e){ console.error('[hearing] setRemoteDescription failed:', e); }
     }
   });
   candAdminRef.on('child_added', snap=>{
     const cand=snap.val();
-    if(cand && pc){
-      pc.addIceCandidate(new RTCIceCandidate(cand)).catch(e=>console.error('[hearing] addIceCandidate failed:', e));
+    if(!cand) return;
+    const iceCandidate=new RTCIceCandidate(cand);
+    if(pc.remoteDescription){
+      pc.addIceCandidate(iceCandidate).catch(e=>console.error('[hearing] addIceCandidate failed:', e));
+    } else {
+      pendingRemoteCandidates.push(iceCandidate);
     }
   });
 }
@@ -752,6 +777,8 @@ async function leaveHearing(){
     if(sessionRef) await sessionRef.update({ active:false, leftAt: firebase.database.ServerValue.TIMESTAMP });
     if(offerRef) await offerRef.remove();
     if(candUserRef) await candUserRef.remove();
+    if(answerRef) await answerRef.remove();
+    if(candAdminRef) await candAdminRef.remove();
   }catch(e){ console.error('[hearing] cleanup on leave failed:', e); }
   document.getElementById('call-screen').classList.remove('active');
   document.getElementById('join-screen').classList.add('active');

@@ -432,13 +432,34 @@ function openByCaseId(){
   openCase(caseId);
 }
 
-let currentCaseId=null, pc=null, connectWatchdog=null;
+let currentCaseId=null, pc=null, connectWatchdog=null, dummyStream=null, offerWaitHandler=null;
 let offerRef=null, answerRef=null, candUserRef=null, candAdminRef=null, messagesRef=null, sessionRef=null;
 
-// The admin side NEVER requests camera/mic access — it only ever
-// RECEIVES the petitioner's video/audio (recvonly transceivers below).
-// The judge/lawyer reply in writing via the chat bar, not by speaking
-// on camera, so no local media capture is needed on this end at all.
+// The admin side NEVER requests real camera/mic access. Instead it sends a
+// tiny black/silent "dummy" track — generated locally from a canvas and
+// the Web Audio API, no permission prompt involved — using the exact same
+// addTrack pattern that was already known to negotiate correctly. This is
+// deliberately NOT done via recvonly transceivers: that approach turned
+// out to be less reliable in practice, so this restores the proven-working
+// negotiation shape while still never touching the admin's real camera/mic.
+function createDummyMediaStream(){
+  const canvas=document.createElement('canvas');
+  canvas.width=2; canvas.height=2;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,2,2);
+  const videoTrack=canvas.captureStream(1).getVideoTracks()[0];
+
+  const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  const oscillator=audioCtx.createOscillator();
+  const dst=audioCtx.createMediaStreamDestination();
+  oscillator.connect(dst);
+  oscillator.start();
+  const audioTrack=dst.stream.getAudioTracks()[0];
+  audioTrack.enabled=false; // keep it silent — this only exists to negotiate audio
+
+  return { stream:new MediaStream([videoTrack, audioTrack]), _cleanup:()=>{ try{oscillator.stop();}catch(e){} try{audioCtx.close();}catch(e){} } };
+}
+
 async function openCase(caseId){
   currentCaseId=caseId;
   document.getElementById('chip-case').textContent=caseId;
@@ -460,20 +481,31 @@ async function openCase(caseId){
   const petitionerName = (sessVal && sessVal.userName) || 'the petitioner';
   if(sessVal && !sessVal.approved){ await sessionRef.child('approved').set(true); }
 
-  let offer=null;
-  for(let attempt=0; attempt<8 && !offer; attempt++){
-    const offerSnap=await offerRef.once('value');
-    const val=offerSnap.val();
-    if(val && val.sdp){ offer=val; break; }
-    document.getElementById('video-status-text').textContent='Waiting for '+petitionerName+' to connect their camera…';
-    await new Promise(r=>setTimeout(r, 1500));
-  }
-  if(!offer){
-    document.getElementById('video-status-text').textContent='No offer found yet — '+petitionerName+' may not have joined, or denied camera access. Try again in a moment.';
-    return;
-  }
+  document.getElementById('video-status-text').textContent='Waiting for '+petitionerName+' to connect their camera…';
+  // FIX: this used to be a bounded poll (8 attempts × 1.5s = 12s max) that
+  // gave up silently if the petitioner hadn't granted camera/mic access
+  // yet in that window — a very common case, since it's a manual tap on
+  // their end that happens AFTER being admitted. When it gave up, no
+  // answer was ever written and the petitioner was left waiting forever
+  // for a reply that would never come. Waiting indefinitely here (until
+  // "Leave" is clicked) removes that race entirely.
+  const offer = await new Promise(resolve=>{
+    offerWaitHandler=(offerSnap)=>{
+      const val=offerSnap.val();
+      if(val && val.sdp){
+        offerRef.off('value', offerWaitHandler);
+        offerWaitHandler=null;
+        resolve(val);
+      }
+    };
+    offerRef.on('value', offerWaitHandler);
+  });
+  if(currentCaseId!==caseId) return; // admin left / opened a different case while waiting
 
   pc = new RTCPeerConnection(ICE_SERVERS);
+  const dummy=createDummyMediaStream();
+  dummyStream=dummy;
+  dummy.stream.getTracks().forEach(track => pc.addTrack(track, dummy.stream));
   pc.ontrack = e=>{ document.getElementById('remote-video').srcObject = e.streams[0]; };
   pc.onicecandidate = e=>{ if(e.candidate) candAdminRef.push(e.candidate.toJSON()); };
   pc.onconnectionstatechange = ()=>{
@@ -495,12 +527,6 @@ async function openCase(caseId){
   }, 20000);
 
   await pc.setRemoteDescription(new RTCSessionDescription(offer));
-  // Apply the offer first (this makes the browser create transceivers that
-  // are already correctly matched to the petitioner's video+audio), THEN
-  // flip them to recvonly. This is the reliable order — creating our own
-  // recvonly transceivers beforehand risked a mismatch that could stall
-  // the connection.
-  pc.getTransceivers().forEach(t=>{ try{ t.direction='recvonly'; }catch(e){} });
   const answer = await pc.createAnswer();
   await pc.setLocalDescription(answer);
   await answerRef.set({ type:answer.type, sdp:answer.sdp, ts:firebase.database.ServerValue.TIMESTAMP });
@@ -535,7 +561,9 @@ function sendChat(){
 }
 function leaveCall(){
   clearTimeout(connectWatchdog);
+  if(offerWaitHandler){ if(offerRef) offerRef.off('value', offerWaitHandler); offerWaitHandler=null; }
   if(pc){ try{ pc.close(); }catch(e){} pc=null; }
+  if(dummyStream){ try{ dummyStream._cleanup(); }catch(e){} try{ dummyStream.stream.getTracks().forEach(t=>t.stop()); }catch(e){} dummyStream=null; }
   if(candUserRef) candUserRef.off();
   if(messagesRef) messagesRef.off();
   document.getElementById('call-screen').classList.remove('active');
